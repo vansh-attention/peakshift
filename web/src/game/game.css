@@ -290,10 +290,19 @@
 .gm-plane .h { font: 700 var(--t26)/1.08 var(--gm-display); letter-spacing: -0.01em; text-wrap: balance; }
 .gm-plane .t { font: 500 var(--t16)/1.35 var(--gm-sans); text-wrap: pretty; }
 .gm-plane .t .n { font-weight: 700; white-space: nowrap; }
-.gm-figs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 12px; }
-.gm-fig { display: flex; flex-direction: column; gap: 2px; padding: 6px 0 8px; border-top: 1px solid var(--gm-rule); min-width: 0; }
-/* Mixed-case narrow face so "Perfect hindsight" and "Fixed-hours rule" hold one line in a 4-cell column. */
-.gm-fig .k { font: 700 var(--t16)/1.2 var(--gm-narrow); color: var(--gm-ink-2); white-space: nowrap; }
+/* Each figure spans four subgrid rows (label, value, share, note), so a label that wraps to two lines pushes its
+   neighbour's rows down with it: the two values in a pair always share one baseline and nothing runs across. */
+.gm-figs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; row-gap: 0; }
+.gm-fig {
+  display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 4px; align-content: start;
+  padding: 8px 0 10px; border-top: 1px solid var(--gm-rule); min-width: 0;
+}
+/* Mono capitals like every label in the new world; they wrap inside their column instead of running into the next. */
+.gm-fig .k {
+  align-self: end; font: 400 var(--t14)/1.2 var(--gm-narrow); letter-spacing: var(--track-mono); text-transform: uppercase;
+  color: var(--gm-ink-2); overflow-wrap: break-word; text-wrap: balance;
+}
+.gm-fig .k .nw { white-space: nowrap; }   /* "Fixed-hours" breaks before "rule", never at its hyphen */
 .gm-fig.you { border-top: 2px solid var(--gm-ink); }
 .gm-fig.ps { border-top: 2px solid var(--gm-orange); }
 .gm-fig .v { font: 700 var(--t30)/1.05 var(--gm-display); letter-spacing: -0.01em; white-space: nowrap; }
@@ -301,9 +310,17 @@
 .gm-fig .c > b { display: block; padding-top: 2px; font: 700 var(--t20)/1.1 var(--gm-display); color: var(--gm-ink); }
 .gm-fig .c.rule { color: var(--gm-dim); }
 .gm-fig .c.rule > span { white-space: nowrap; }
-/* Short labels left (Replay, Random day), long ones right, so all four fit the 8-cell column. */
-.gm-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; }
+/* The two short actions share the first row; the two long ones get a full row each, so no label runs past its box in
+   Geist Mono at any module size (a 2 x 2 grid overflowed from about 1366px down). */
+.gm-actions {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px;
+  grid-template-areas: 'replay random' 'another another' 'plan plan';
+}
 .gm-actions .gm-btn { width: 100%; padding: 0 8px; letter-spacing: .03em; }
+.gm-actions .a-replay { grid-area: replay; }
+.gm-actions .a-random { grid-area: random; }
+.gm-actions .a-another { grid-area: another; }
+.gm-actions .a-plan { grid-area: plan; }
 
 /* error */
 .gm-error { grid-row: 3 / 7; grid-column: 1; align-self: start; display: flex; flex-direction: column; gap: 12px; margin-top: var(--c); padding: 16px 18px; border: 2px solid var(--gm-ink); background: var(--gm-paper); font: 600 var(--t20)/1.35 var(--gm-sans); }
@@ -319,7 +336,12 @@
   .gm-presets { gap: 4px; }
   .gm-presets .gm-btn { gap: 5px; padding: 0 6px; letter-spacing: .02em; }
   .gm-chip { padding: 0 8px 0 5px; letter-spacing: .04em; }
-  .gm-actions .gm-btn { padding: 0 5px; letter-spacing: 0; text-transform: none; font-size: var(--t15); }
+  .gm-actions .gm-btn { padding: 0 5px; letter-spacing: 0; }
+  /* "Battery" is wider than the one-cell label column on an XGA projector, so the strip is labelled with a drawn
+     battery instead; the word stays in the DOM for screen readers. */
+  .gm-socstrip span { display: flex; align-items: center; font-size: 0; padding-right: 7px; }
+  .gm-socstrip span::before { content: ''; width: 14px; height: 8px; border: 1.5px solid var(--gm-dim); }
+  .gm-socstrip span::after { content: ''; width: 2px; height: 4px; background: var(--gm-dim); }
   /* The legend keeps one line; the long-run line waits for the done state, where it heads the sheet. */
   .gm-foot { column-gap: 12px; }
   .gm-foot .gm-long { display: none; }

@@ -1,0 +1,65 @@
+/* Landing scroll rail (components/ScrollRail.tsx): the story's own scrollbar. While the landing is mounted <html>
+   carries .has-rail and the native bar is hidden; the console routes and #play keep the styled native bar (base.css).
+   Fine pointers on screen only: touch keeps its native overlay bar and print gets neither.
+   Geometry, from the viewport's right edge: track and thumb centred 4px in, ticks 8–13px in (the current beat a 4px
+   square at 8–12px), hit area 10px at rest and 14px while hovered or dragged, so the whole rail sits inside the 15px
+   the board and the game leave free at 1920 × 1080. Only .rail-hit takes pointer events; every drawn part is
+   pointer-events: none, so a tick drawn outside the resting hit area never wakes the rail. */
+.rail { display: none; }
+
+@media screen and (pointer: fine) {
+  html.has-rail { scrollbar-width: none; }
+  html.has-rail::-webkit-scrollbar { display: none; }
+  html.rail-drag, html.rail-drag * { -webkit-user-select: none; user-select: none; }
+
+  .rail {
+    --rl-track: var(--hairline); --rl-tick: var(--hairline); --rl-on: var(--ink);
+    display: block; position: fixed; z-index: 21; right: 0; bottom: 0; width: 0;
+    /* starts under the landing top bar, which is sized the same way in landing.css (.lp-top) */
+    top: min(var(--topbar-h), calc(var(--board-y-v) + var(--c)));
+    pointer-events: none;
+  }
+  /* over the dark hero and closing fields (Landing.tsx mirrors the top bar's data-tone here on the same frame) */
+  .rail[data-tone='dark'] {
+    --rl-track: color-mix(in srgb, var(--mist-teal) 40%, var(--abyss)); --rl-tick: var(--mist-teal); --rl-on: var(--ground);
+  }
+
+  .rail-hit {
+    position: absolute; top: 0; bottom: 0; right: 0; width: 10px;
+    pointer-events: auto; cursor: default; touch-action: none;
+  }
+  .rail-hit:hover, .rail[data-drag] .rail-hit { width: 14px; }
+  .rail-hit[data-tick] { cursor: pointer; }
+
+  /* every drawn part is placed from the viewport's right edge in whole pixels (only the 0.8px track is fractional),
+     so ticks, square and thumb stay crisp at 1× as well as at 1.25× */
+  .rail-track, .rail-thumb, .rail-tick { position: absolute; pointer-events: none; }
+  .rail-track {
+    top: 0; bottom: 0; right: 3.6px; width: var(--line); background: var(--rl-track);
+    transition: background-color var(--t-state) var(--ease);
+  }
+  /* centred on the track; height on measure, transform every scroll frame (ScrollRail.tsx); hover thickens it with
+     `scale`, never width */
+  .rail-thumb {
+    top: 0; right: 3px; width: 2px; height: 24px;
+    background: var(--rl-on); will-change: transform;
+    transition: background-color var(--t-state) var(--ease), scale var(--t-state) var(--ease);
+  }
+  .rail-hit:hover .rail-thumb, .rail[data-drag] .rail-thumb { scale: 2 1; }
+
+  .rail-tick {
+    right: 8px; width: 5px; height: var(--line); background: var(--rl-tick);
+    transition: background-color var(--t-state) var(--ease);
+  }
+  /* the counter's beat: the active-state square of the tabs, not a longer line */
+  .rail-tick[data-on] { width: 4px; height: 4px; margin-top: -2px; background: var(--rl-on); }
+  .rail-tick[data-hover] { background: var(--rl-on); }
+
+  /* "06 / 16  BATTERY →" beside the hovered tick: the shared .tag primitive, pointing at the rail */
+  .rail-tag { position: absolute; right: 22px; translate: 0 -50%; pointer-events: none; }
+  .rail-tag .rail-k { color: var(--muted); }
+  .rail[data-tone='dark'] .rail-tag { background: var(--abyss); color: var(--ground); border-color: var(--ground); }
+  .rail[data-tone='dark'] .rail-tag .rail-k { color: var(--mist-teal); }
+}
+
+@media print { .rail { display: none; } }

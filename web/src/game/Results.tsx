@@ -55,17 +55,17 @@ export function Results({ sim, longrun, onReplay, onAnother, onRandom, onPlan }:
           <Kept capture={perfect.capture} ceiling />
         </div>
         <div className="gm-fig">
-          <span className="k">Fixed-hours rule</span>
+          <span className="k"><span className="nw">Fixed-hours</span> rule</span>
           <span className="v">{rsSigned(naive_rule.net_rs)}</span>
           <Kept capture={naive_rule.capture} />
           <span className="c rule"><span>charge 11–15,</span> <span>sell 18–22</span></span>
         </div>
       </div>
       <div className="gm-actions">
-        <button type="button" className="gm-btn" onClick={onReplay}>Replay</button>
-        <button type="button" className="gm-btn" onClick={onAnother}>Try another day</button>
-        <button type="button" className="gm-btn" onClick={onRandom}>Random day</button>
-        <button type="button" className="gm-btn primary" onClick={onPlan}>See how it plans →</button>
+        <button type="button" className="gm-btn a-replay" onClick={onReplay}>Replay</button>
+        <button type="button" className="gm-btn a-another" onClick={onAnother}>Try another day</button>
+        <button type="button" className="gm-btn a-random" onClick={onRandom}>Random day</button>
+        <button type="button" className="gm-btn primary a-plan" onClick={onPlan}>See how it plans →</button>
       </div>
     </div>
   )

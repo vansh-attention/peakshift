@@ -3,6 +3,7 @@ import '../landing/landing.css'
 import { ReactLenis } from 'lenis/react'
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { Wordmark } from '../components/Brand'
+import { ScrollRail } from '../components/ScrollRail'
 import { DayStage } from '../landing/DayStage'
 import { GameSlot } from '../landing/GameSlot'
 import { HowTrack } from '../landing/HowTrack'
@@ -49,44 +50,51 @@ function measureDark(barH: number): Span[] {
 
 type Tone = { spans: Span[]; gp: number; dark: boolean | null }
 
-function paintTone(el: HTMLElement | null, t: Tone) {
+/** `mirror` (the scroll rail) takes the same attribute in the same write, so both turn on one frame. */
+function paintTone(el: HTMLElement | null, t: Tone, mirror?: HTMLElement | null) {
   if (!el) return
   const d = t.spans.some(([a, b]) => t.gp >= a && t.gp < b)
   if (d === t.dark) return
   t.dark = d
-  if (d) el.setAttribute('data-tone', 'dark')
-  else el.removeAttribute('data-tone')
+  for (const e of [el, mirror]) {
+    if (!e) continue
+    if (d) e.setAttribute('data-tone', 'dark')
+    else e.removeAttribute('data-tone')
+  }
 }
 
-function remeasureTone(el: HTMLElement | null, t: Tone) {
+function remeasureTone(el: HTMLElement | null, t: Tone, mirror?: HTMLElement | null) {
   t.spans = measureDark(el?.offsetHeight ?? 0)
-  paintTone(el, t)
+  paintTone(el, t, mirror)
 }
 
-/** Writes data-tone="dark" on the bar while a dark beat is under it, and --gp (page progress) for the progress line. */
-function useBarState(bar: RefObject<HTMLElement | null>, beat: number) {
+/** Writes data-tone="dark" on the bar (and the rail) while a dark beat is under it, and --gp (page progress) for the
+ *  progress line. */
+function useBarState(bar: RefObject<HTMLElement | null>, beat: number, rail: RefObject<HTMLElement | null>) {
   const tone = useRef<Tone>({ spans: [[-1, 0.0001]], gp: 0, dark: null })
   // The story opens on the hero: start dark before the first paint, then measure for real.
-  useLayoutEffect(() => { paintTone(bar.current, tone.current) }, [bar])
+  useLayoutEffect(() => { paintTone(bar.current, tone.current, rail.current) }, [bar, rail])
   useEffect(() => {
     const t = tone.current
-    remeasureTone(bar.current, t)
-    const ro = new ResizeObserver(() => remeasureTone(bar.current, t))
+    remeasureTone(bar.current, t, rail.current)
+    const ro = new ResizeObserver(() => remeasureTone(bar.current, t, rail.current))
     ro.observe(document.body)
     return () => ro.disconnect()
-  }, [bar])
+  }, [bar, rail])
   // Data arriving can move section tops without resizing the body; a settled beat is a cheap moment to re-check.
-  useEffect(() => { remeasureTone(bar.current, tone.current) }, [bar, beat])
+  useEffect(() => { remeasureTone(bar.current, tone.current, rail.current) }, [bar, rail, beat])
   useGlobalProgress((p) => {
     tone.current.gp = p
-    paintTone(bar.current, tone.current)
+    paintTone(bar.current, tone.current, rail.current)
     bar.current?.style.setProperty('--gp', p.toFixed(4))
   })
 }
 
-function TopBar({ beat, total, offline, go }: { beat: number; total: number; offline: boolean; go: (p: string) => void }) {
+function TopBar({ beat, total, offline, go, rail }: {
+  beat: number; total: number; offline: boolean; go: (p: string) => void; rail: RefObject<HTMLDivElement | null>
+}) {
   const bar = useRef<HTMLElement>(null)
-  useBarState(bar, beat)
+  useBarState(bar, beat, rail)
   const pad = (n: number) => String(n).padStart(2, '0')
   return (
     <header ref={bar} className="lp-top">
@@ -110,10 +118,13 @@ export function Landing({ meta, proof, go }: { meta: Meta | null; proof: Proof |
   const longRun = (proof?.strategies?.scenario?.capture as number | undefined) ?? null
   const nDays = (proof?.meta?.n_days as number | undefined) ?? null
   const gameDay = meta?.demo_day ?? GAME_DAY_FALLBACK
+  const rail = useRef<HTMLDivElement>(null)
+  // The rail renders before the bar so its ref is attached when the bar's layout effect paints the opening tone.
   const page = (
     <div className="lp">
       <ScrollDirector />
-      <TopBar beat={beat} total={total} offline={offline} go={go} />
+      <ScrollRail ref={rail} beat={beat} />
+      <TopBar beat={beat} total={total} offline={offline} go={go} rail={rail} />
       <main>
         <DayStage story={story} capShare={market?.share_at_cap ?? null} sinceYear={sinceYear} longRun={longRun} nDays={nDays}
           go={go} onPlay={() => scrollToEl(document.getElementById('beat'), { duration: 1.8 })} />

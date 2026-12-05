@@ -37,7 +37,7 @@
   --q0: #eef5f6; --q1: #cfe3e5; --q2: #96c1c5; --q3: #5e9fa6; --q4: #267c86; --q5: #00525f; --q6: #001f24;
 
   /* ---- fields ---- */
-  --field-abyss: radial-gradient(ellipse 70% 60% at 62% 58%, rgb(150 193 197 / 0.28), transparent 70%), var(--abyss);
+  --field-abyss: var(--abyss);
   --field-teal: linear-gradient(180deg, var(--mist-teal-2) 0%, var(--mist-teal) 48%, var(--teal) 100%);
 
   /* ---- type ---- */

@@ -1,5 +1,5 @@
 import './day.css'
-import { useRef, type CSSProperties, type ReactNode } from 'react'
+import { lazy, Suspense, useRef, type CSSProperties, type ReactNode } from 'react'
 import { Bracket } from '../components/Bracket'
 import { GridNumber } from '../components/GridNumber'
 import { Arrow, Tag } from '../components/Tag'
@@ -14,6 +14,8 @@ const B5 = DAY_STEPS.findIndex((s) => s[0] === 'b5')
 /** Block reached by the B5 playhead (scrub completes at 85% of the step). */
 const playBlock = (s: StageState) => (s.step < B5 ? 0 : s.step > B5 ? 96 : Math.min(96, Math.floor(Math.min(1, s.sp / 0.85) * 96)))
 const FIG = 'calc(var(--c) / 4.5)'
+/** The hero's x-ray battery container (three.js): its own chunk, so the first paint never waits for it. */
+const Battery3D = lazy(() => import('./Battery3D'))
 
 function Fig({ k, value, placeholder, sup, children, tone = 'ink', animate = true }: {
   k: string; value: string | null | undefined; placeholder: string; sup?: string; children: ReactNode; tone?: 'ink' | 'blue'; animate?: boolean
@@ -151,6 +153,7 @@ export function DayStage({ story, capShare, sinceYear, longRun, nDays, go, onPla
   return (
     <section ref={outer} className="lp-stage" style={{ height }} id="story" aria-label="What battery optimisation means">
       <div ref={pin} className="lp-pin lp-day" data-step="a" data-seen="a">
+        <Suspense fallback={null}><Battery3D story={story} /></Suspense>
         <div className="lp-frame lp-gridbg">
           <div className="lp-board">
             <div className="lp-hero at" data-k="a" style={at(1, 1.5, 33.5, 8)}>

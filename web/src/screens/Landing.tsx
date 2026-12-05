@@ -1,39 +1,103 @@
 import 'lenis/dist/lenis.css'
 import '../landing/landing.css'
 import { ReactLenis } from 'lenis/react'
-import { useRef, type CSSProperties } from 'react'
-import { GridNumber } from '../components/GridNumber'
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { Wordmark } from '../components/Brand'
 import { DayStage } from '../landing/DayStage'
 import { GameSlot } from '../landing/GameSlot'
 import { HowTrack } from '../landing/HowTrack'
 import { Business, Cta, ProofStage } from '../landing/ProofStage'
-import { GAME_DAY_FALLBACK } from '../landing/story'
+import { BEATS, GAME_DAY_FALLBACK } from '../landing/story'
 import { goToBeat, usePresenter } from '../landing/usePresenter'
 import { useStoryData } from '../landing/useStoryData'
 import type { Meta, Proof } from '../lib/api'
-import { ScrollDirector, scrollToEl, scrollToY, setScrollLock, useGlobalProgress } from '../lib/scroll'
+import { ScrollDirector, scrollToEl, scrollToY, setScrollLock, stageAnchor, useGlobalProgress } from '../lib/scroll'
 
 /** ?nolenis falls back to native scrolling (the director still runs). */
 const NO_LENIS = new URLSearchParams(location.search).has('nolenis')
 
+/** Beats painted on the dark field; the top bar goes transparent with ground-coloured ink over them. */
+const DARK_KEYS = new Set(['hero', 'cta'])
+
+/** Where the dark beats start and end, in whole-page progress (the 0..1 the director hands useGlobalProgress), so each
+ *  scroll frame is a comparison, not a layout read. Same boundaries as the beat counter (a pinned beat ends where the
+ *  next beat's step begins; a plain section begins at its top), but without the counter's settle delay, so the bar
+ *  turns on the same frame as the field behind it. Re-measured when the page reflows. */
+type Span = [from: number, to: number]
+function measureDark(barH: number): Span[] {
+  const max = document.documentElement.scrollHeight - innerHeight
+  if (max <= 0) return [[-1, 2]]
+  const top = (i: number): number | null => {
+    const b = BEATS[i]
+    if (!b) return null
+    if (b.stage && b.step) return stageAnchor(b.stage, b.step, 0)
+    const el = b.el ? document.getElementById(b.el) : null
+    return el ? el.getBoundingClientRect().top + scrollY : null
+  }
+  const spans: Span[] = []
+  BEATS.forEach((b, i) => {
+    if (!DARK_KEYS.has(b.key)) return
+    const start = i === 0 ? 0 : top(i)
+    const end = i === BEATS.length - 1 ? Infinity : top(i + 1)
+    if (start == null || end == null) return
+    // A plain section turns the bar once its field reaches the bar's middle; pinned steps turn with the step itself.
+    const lead = b.el ? barH / 2 : 0
+    spans.push([(start - lead) / max, end === Infinity ? 2 : (end - lead) / max])
+  })
+  return spans
+}
+
+type Tone = { spans: Span[]; gp: number; dark: boolean | null }
+
+function paintTone(el: HTMLElement | null, t: Tone) {
+  if (!el) return
+  const d = t.spans.some(([a, b]) => t.gp >= a && t.gp < b)
+  if (d === t.dark) return
+  t.dark = d
+  if (d) el.setAttribute('data-tone', 'dark')
+  else el.removeAttribute('data-tone')
+}
+
+function remeasureTone(el: HTMLElement | null, t: Tone) {
+  t.spans = measureDark(el?.offsetHeight ?? 0)
+  paintTone(el, t)
+}
+
+/** Writes data-tone="dark" on the bar while a dark beat is under it, and --gp (page progress) for the progress line. */
+function useBarState(bar: RefObject<HTMLElement | null>, beat: number) {
+  const tone = useRef<Tone>({ spans: [[-1, 0.0001]], gp: 0, dark: null })
+  // The story opens on the hero: start dark before the first paint, then measure for real.
+  useLayoutEffect(() => { paintTone(bar.current, tone.current) }, [bar])
+  useEffect(() => {
+    const t = tone.current
+    remeasureTone(bar.current, t)
+    const ro = new ResizeObserver(() => remeasureTone(bar.current, t))
+    ro.observe(document.body)
+    return () => ro.disconnect()
+  }, [bar])
+  // Data arriving can move section tops without resizing the body; a settled beat is a cheap moment to re-check.
+  useEffect(() => { remeasureTone(bar.current, tone.current) }, [bar, beat])
+  useGlobalProgress((p) => {
+    tone.current.gp = p
+    paintTone(bar.current, tone.current)
+    bar.current?.style.setProperty('--gp', p.toFixed(4))
+  })
+}
+
 function TopBar({ beat, total, offline, go }: { beat: number; total: number; offline: boolean; go: (p: string) => void }) {
-  const strip = useRef<HTMLDivElement>(null)
-  useGlobalProgress((p) => strip.current?.style.setProperty('--gp', p.toFixed(4)))
+  const bar = useRef<HTMLElement>(null)
+  useBarState(bar, beat)
   const pad = (n: number) => String(n).padStart(2, '0')
   return (
-    <header className="lp-top">
+    <header ref={bar} className="lp-top">
       <div className="lp-top-in">
-        <button className="lp-brand" onClick={() => scrollToY(0, { duration: 1.4 })} aria-label="PeakShift: back to the start">
-          <b>PeakShift</b><i className="lp-slash" aria-hidden />
+        <Wordmark className="lp-brand" onClick={() => scrollToY(0, { duration: 1.4 })} label="PeakShift: back to the start" />
+        {offline && <span className="tag coral lp-offline" role="status">Data offline</span>}
+        <span className="lp-progress" aria-hidden><i /></span>
+        <button type="button" className="lp-count" onClick={() => goToBeat(beat + 1)} aria-label={`Beat ${beat + 1} of ${total}: next`}>
+          {pad(beat + 1)} / {pad(total)}
         </button>
-        <div ref={strip} className="lp-strip24" aria-hidden>
-          {Array.from({ length: 24 }, (_, i) => <i key={i} style={{ ['--k' as string]: i } as CSSProperties} />)}
-        </div>
-        {offline && <span className="stamp err" role="status">Data offline</span>}
-        <button className="lp-count" onClick={() => goToBeat(beat + 1)} aria-label={`Beat ${beat + 1} of ${total}: next`}>
-          <GridNumber value={`${pad(beat + 1)}/${total}`} cell={3} tone="ink" animate={false} label={`Beat ${beat + 1} of ${total}`} />
-        </button>
-        <button className="lp-top-btn" onClick={() => go('plan')}>Open the console</button>
+        <button type="button" className="btn ghost lp-top-btn" onClick={() => go('plan')}>Open the console</button>
       </div>
     </header>
   )

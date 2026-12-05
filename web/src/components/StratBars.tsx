@@ -4,7 +4,7 @@ import { pct, rs } from '../lib/format'
 export type StratRow = { key: string; label: string; foot: string; net: number; capture: number | null }
 
 /** Strategies as proportional bars against perfect hindsight (the 100% line), sorted by capture.
- *  The selected row is blue; the rest are grey bars with full-strength type (no opacity dimming).
+ *  The selected row is deep teal; the rest are grey bars with full-strength type (no opacity dimming).
  *  Clicking a row paints its schedule on the 96 cells. */
 export function StratBars({ rows, perfect, selected, onSelect }: {
   rows: StratRow[]; perfect: number | null; selected: string; onSelect: (key: string) => void

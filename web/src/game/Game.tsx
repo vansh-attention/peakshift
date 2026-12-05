@@ -547,7 +547,7 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
             ) : (
               <div className="gm-paint">
                 <ol className="gm-instr">
-                  <li>Paint blue cells to buy, orange cells to sell.</li>
+                  <li>Paint teal cells to buy, coral cells to sell.</li>
                   <li>Each cell runs 15 minutes at full power.</li>
                   <li>Run plays {dWd}&rsquo;s real prices against PeakShift.</li>
                 </ol>

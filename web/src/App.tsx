@@ -1,4 +1,6 @@
 import { Suspense, useEffect, useLayoutEffect, useState } from 'react'
+import { Wordmark } from './components/Brand'
+import { Arrow } from './components/Tag'
 import { LazyGame } from './landing/GameSlot'
 import { api } from './lib/api'
 import { num } from './lib/format'
@@ -10,12 +12,13 @@ import { Plan } from './screens/Plan'
 import { Proof } from './screens/Proof'
 import { Thinks } from './screens/Thinks'
 
+/** Console pages, in the top bar's order. (The rail's one-word hints are gone: five mono tabs read on their own.) */
 const PAGES = [
-  { id: 'market', label: 'The market', hint: 'why' },
-  { id: 'plan', label: "Tomorrow's plan", hint: 'live' },
-  { id: 'proof', label: 'The proof', hint: '977 days' },
-  { id: 'thinks', label: 'How it thinks', hint: 'models' },
-  { id: 'invest', label: 'Investment case', hint: 'IRR' },
+  { id: 'market', label: 'The market' },
+  { id: 'plan', label: "Tomorrow's plan" },
+  { id: 'proof', label: 'The proof' },
+  { id: 'thinks', label: 'How it thinks' },
+  { id: 'invest', label: 'Investment case' },
 ]
 
 /** Routes: empty or unknown hash → the landing story; #plan?d=YYYY-MM-DD etc. → the console; #play → the game alone. */
@@ -70,23 +73,19 @@ export default function App() {
 
   return (
     <div className="shell">
-      <nav className="rail" aria-label="Sections">
-        <button className="brand" onClick={() => go('home')} aria-label="PeakShift: back to the story">
-          <b>PeakShift</b><span>Battery dispatch · IEX</span>
-        </button>
-        <div className="nav">
-          {PAGES.map((p) => (
-            <button key={p.id} aria-current={page === p.id ? 'page' : undefined} onClick={() => go(p.id)}>
-              {p.label}<small>{p.hint}</small>
-            </button>
-          ))}
+      <header className="topbar">
+        <div className="topbar-in">
+          <Wordmark onClick={() => go('home')} label="PeakShift: back to the story" />
+          <nav className="tabs topnav" aria-label="Sections">
+            {PAGES.map((p) => (
+              <button key={p.id} type="button" className="tab" aria-current={page === p.id ? 'page' : undefined} onClick={() => go(p.id)}>
+                {p.label}
+              </button>
+            ))}
+          </nav>
+          <button type="button" className="btn ghost topbar-cta" onClick={() => go('play')}>Play the game</button>
         </div>
-        {meta && (
-          <div className="rail-foot">
-            <strong>Real data</strong><br />IEX day-ahead market<br /><span>{meta.data_start}</span> → <span>{meta.data_end}</span><br />{num(meta.n_days)} days × 96 blocks
-          </div>
-        )}
-      </nav>
+      </header>
       <main className="page">
         {error && <p className="error">The PeakShift API isn't reachable ({error}). Start it with start.bat.</p>}
         {meta && page === 'market' && <Market meta={meta} go={go} />}
@@ -95,6 +94,14 @@ export default function App() {
         {page === 'thinks' && <Thinks proof={proof} />}
         {page === 'invest' && <Invest proof={proof} />}
       </main>
+      {meta && (
+        <footer className="foot">
+          <p className="meta">
+            Real data · IEX day-ahead · <span className="nw">{meta.data_start}<Arrow className="foot-arw" /><span className="vh"> to </span>{meta.data_end}</span>
+            {' '}· {num(meta.n_days)} days × 96 blocks
+          </p>
+        </footer>
+      )}
     </div>
   )
 }

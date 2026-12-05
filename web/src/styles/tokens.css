@@ -1,0 +1,80 @@
+/* PeakShift design tokens: the clean-room science editorial (DESIGN.md, full text in .impeccable/design-full.md).
+   This file and lib/theme.ts are the only places colour literals live. Legacy names at the bottom keep older
+   surface CSS working while it is rebuilt; new code uses the semantic names. */
+:root {
+  /* ---- neutrals ---- */
+  --ground: #fcfcfc;
+  --ground-sunk: #f7f7f7;
+  --wash: #e9e9e9;
+  --ink: #1a1a1a;
+  --ink-2: #333333;
+  --muted: #5e5e5e;     /* lightest text colour below 24px (6.3:1 on ground) */
+  --quiet: #858585;     /* non-text marks, or text ≥24px */
+  --hairline: #b0b0b0;
+  --hairline-soft: #dbdbdb;
+
+  /* ---- teal family ---- */
+  --abyss: #001f24;
+  --deep-teal: #00525f;
+  --teal: #267c86;
+  --mist-teal: #96c1c5;
+  --mist-teal-2: #dceaeb;
+
+  /* ---- data accents ---- */
+  --coral: #e76e50;     /* sell / discharge, the price cap: fills only */
+  --coral-ink: #b4472b; /* coral as text or thin line on ground (5.3:1) */
+  --ochre: #8a6d1f;     /* third comparison series */
+
+  /* ---- data roles ---- */
+  --buy: var(--teal);
+  --buy-hatch: repeating-linear-gradient(135deg, var(--teal) 0 5px, var(--mist-teal) 5px 7px);
+  --sell: var(--coral);
+  --cap-mark: var(--coral);
+  --band-fill: rgb(150 193 197 / 0.45);
+  /* neutral price ramp, cheap → dear (actions keep the only hues) */
+  --p0: #f7f7f7; --p1: #e9e9e9; --p2: #dbdbdb; --p3: #b0b0b0; --p4: #858585; --p5: #5e5e5e; --p6: #333333;
+  /* teal sequential ramp for magnitudes (heatmaps) */
+  --q0: #eef5f6; --q1: #cfe3e5; --q2: #96c1c5; --q3: #5e9fa6; --q4: #267c86; --q5: #00525f; --q6: #001f24;
+
+  /* ---- fields ---- */
+  --field-abyss: radial-gradient(ellipse 70% 60% at 62% 58%, rgb(150 193 197 / 0.28), transparent 70%), var(--abyss);
+  --field-teal: linear-gradient(180deg, var(--mist-teal-2) 0%, var(--mist-teal) 48%, var(--teal) 100%);
+
+  /* ---- type ---- */
+  --font-sans: 'Geist Variable', 'Geist', system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
+  --track-tight: -0.03em;
+  --track-display: -0.02em;
+  --track-mono: 0.02em;
+
+  /* ---- lines, space, motion ---- */
+  --line: 0.8px;
+  --bracket: 8px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px; --s9: 96px; --s10: 128px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --t-state: 250ms;
+  --topbar-h: 64px;
+
+  /* ---- legacy aliases (pre-retheme names; remove once every surface uses the names above) ---- */
+  --rail: var(--abyss);
+  --rail-2: var(--deep-teal);
+  --rail-ink: var(--ground);
+  --rail-dim: var(--mist-teal);
+  --sheet: var(--ground-sunk);
+  --gridline: transparent;
+  --rule: var(--hairline);
+  --rule-soft: var(--hairline-soft);
+  --band: var(--band-fill);
+  --blue: var(--deep-teal);
+  --charge: var(--teal);
+  --charge-2: var(--mist-teal);
+  --discharge: var(--coral);
+  --discharge-ink: var(--coral-ink);
+  --cap: var(--coral-ink);
+  --focus: var(--teal);
+  --display: var(--font-sans);
+  --sans: var(--font-sans);
+  --narrow: var(--font-mono);
+
+  color-scheme: light;
+}

@@ -1,0 +1,198 @@
+/* Landing story · the day stage: hero field, curve, the 96-cell specimen in its bracket, battery, legend (DayStage.tsx).
+   Board units (--c, .at), step visibility and the ink reveal of claims live in landing.css. Tokens only: no colour literals. */
+
+.lp-day {
+  --b: 0;                                                   /* playhead block, scrubbed in b5 */
+  --bo: clamp(3px, calc(var(--c) * 0.3 - 6px), 10px);       /* bracket outset around the cells */
+}
+
+/* ---------- field turn: the abyss field on the hero, ground from the first price on ---------- */
+.lp-day::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: var(--field-abyss); opacity: 0; transition: opacity 0.6s var(--ease);
+}
+.lp-day[data-step='a']::before { opacity: 1; }
+
+/* ---------- hero: display-xl claim in ground, the lead on the right column, the key, the actions ---------- */
+.lp-day .lp-hero {
+  display: grid; grid-template-columns: calc(var(--c) * 25) minmax(0, 1fr);
+  align-content: end; align-items: last baseline;
+}
+.lp-day .lp-hero .lp-claim-hero {
+  font: 300 clamp(3.5rem, calc(var(--c) * 2.4), 6rem) / 1.04 var(--font-sans);
+  letter-spacing: var(--track-tight); color: var(--ground);
+}
+.lp-day .lp-hero .lp-claim-hero .hl { color: var(--mist-teal); }
+.lp-hero .lp-claim-hero span { display: block; animation: lp-rise 0.7s var(--ease) both; }
+.lp-hero .lp-claim-hero span:nth-child(2) { animation-delay: 0.12s; }
+.lp-hero .lp-claim-hero span:nth-child(3) { animation-delay: 0.24s; }
+.lp-day .lp-hero .lp-sub {
+  margin: 0; max-width: 36ch; font: 400 max(16px, calc(var(--c) * 0.46)) / 1.45 var(--font-sans);
+  color: var(--mist-teal-2); animation: lp-rise 0.7s var(--ease) 0.4s both;
+}
+@keyframes lp-rise { from { opacity: 0; transform: translateY(calc(var(--c) * 0.5)); } }
+
+/* the buy / sell / wait key, on the dark field */
+.lp-vocab { display: grid; grid-template-rows: repeat(4, var(--c)); align-items: center; }
+.lp-vocab p { font: 400 max(14px, calc(var(--c) * 0.4)) / 1.2 var(--font-sans); color: var(--mist-teal); }
+.lp-vocab > span {
+  display: flex; align-items: center; gap: calc(var(--c) * 0.32);
+  font: 400 max(14px, calc(var(--c) * 0.4)) / 1 var(--font-mono); letter-spacing: var(--track-mono); text-transform: uppercase; color: var(--ground);
+}
+.lp-vocab b { font-weight: 400; min-width: 4.4ch; }
+.lp-vocab small { font: 400 max(14px, calc(var(--c) * 0.4)) / 1.2 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--mist-teal-2); }
+.lp .lp-vocab i[class^='sw-'] { width: calc(var(--c) * 0.62); height: calc(var(--c) * 0.62); }
+.lp .lp-vocab .sw-wait { background: color-mix(in srgb, var(--ground) 25%, transparent); }
+
+/* actions row (shared with the closing CTA in ProofStage) */
+.lp-hero-act { display: flex; align-items: center; gap: calc(var(--c) * 0.4); }
+.lp .lp-hero-act .btn { font-size: max(14px, calc(var(--c) * 0.38)); padding: calc(var(--c) * 0.34) calc(var(--c) * 0.6); }
+.lp-cue {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 10px;
+  font: 400 max(14px, calc(var(--c) * 0.36)) / 1.2 var(--font-mono); letter-spacing: var(--track-mono); text-transform: uppercase; color: var(--mist-teal);
+}
+.lp-cue .arw { width: 14px; height: 10px; flex: none; }
+
+/* ---------- the day: curve ---------- */
+.lp-curve > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* Draw-in is a left-to-right clip wipe, not a dash offset: with non-scaling-stroke, Chrome sizes dashes in screen
+   pixels and ignores pathLength, so a dash reveal showed a stray tail at 1920 wide. Negative insets keep the stroke. */
+.cv-actual { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; clip-path: inset(-8px 100% -8px -8px); transition: stroke 0.4s var(--ease); }
+.lp-day[data-step='b2'] .cv-actual { clip-path: inset(-8px calc((1 - min(1, var(--sp) / 0.8)) * 100%) -8px -8px); }
+.lp-day:is([data-step='b3'], [data-step='b4'], [data-step='b5'], [data-step='b6'], [data-step='b7']) .cv-actual { clip-path: inset(-8px -8px -8px -8px); }
+.lp-day[data-step='b5'] .cv-actual { stroke: var(--quiet); }
+.lp-day[data-step='b6'] .cv-actual { stroke: var(--hairline); }
+.cv-actual.on { clip-path: none; }
+.cv-p50 { fill: none; stroke: var(--deep-teal); stroke-width: 2; stroke-dasharray: 5 4; opacity: 0; transition: opacity 0.4s var(--ease); }
+.cv-band { fill: var(--band-fill); opacity: 0; transition: opacity 0.4s var(--ease); }
+.lp-day[data-step='b6'] .cv-p50 { opacity: 1; }
+.lp-day[data-step='b6'] .cv-band { opacity: 0.85; }
+.cv-cap { stroke: var(--coral-ink); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: 0; transition: opacity 0.4s var(--ease); }
+.lp-day:is([data-step='b4'], [data-step='b5']) .cv-cap { opacity: 1; }
+
+/* mono labels on the chart: the unit (left), the band (right, deep teal) */
+.cv-unit, .cv-bandlabel {
+  position: absolute; top: calc(var(--c) * -0.55); white-space: nowrap;
+  font: 400 max(14px, calc(var(--c) * 0.36)) / 1 var(--font-mono); letter-spacing: var(--track-mono);
+  opacity: 0; transition: opacity var(--t-state) var(--ease);
+}
+.cv-unit { left: 0; color: var(--muted); }
+.lp-day:not([data-step='a']):not([data-step='b1']) .cv-unit { opacity: 1; }
+.cv-bandlabel { right: 0; color: var(--deep-teal); text-transform: uppercase; }
+.lp-day[data-step='b6'] .cv-bandlabel { opacity: 1; }
+
+/* tags (components/Tag): the cap names its line from above, the trough names its square from above */
+.lp-day .tag { font-size: max(14px, calc(var(--c) * 0.34)); }
+.cv-caplabel { position: absolute; right: 0; transform: translateY(calc(-100% - 6px)); opacity: 0; transition: opacity var(--t-state) var(--ease); }
+.lp-day:is([data-step='b4'], [data-step='b5']) .cv-caplabel { opacity: 1; }
+.cv-trough { position: absolute; width: 0; height: 0; opacity: 0; transition: opacity var(--t-state) var(--ease); }
+.cv-trough > i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; background: var(--teal); border: 2px solid var(--ground); }
+/* the tag's drawn arrow sits 17px in from its edge (border + padding + half the arrow), so it lands over the square */
+.cv-trough .tag { position: absolute; left: -17px; bottom: 12px; }
+.cv-trough .tag.flip { left: auto; right: -17px; flex-direction: row-reverse; }
+.lp-day:is([data-step='b3'], [data-step='b4']) .cv-trough { opacity: 1; }
+
+/* ---------- the day: 96 cells, framed as a specimen ---------- */
+.lp-cells { display: grid; grid-template-columns: repeat(24, 1fr); grid-template-rows: repeat(4, 1fr); }
+.lp-cells > .lp-daybk { position: absolute; inset: calc(-1 * var(--bo)); }
+.lp-daybk::before { transition: border-color 0.6s var(--ease); }
+.lp-daybk > .bk { transition: background-color 0.6s var(--ease); }
+.lp-day[data-step='a'] .lp-daybk { --bk: var(--ground); --bk-line: color-mix(in srgb, var(--ground) 50%, transparent); }
+
+/* a 1px transparent border makes the hairline gap; the hero draws each empty cell as a thin ground outline */
+.lp-cell {
+  position: relative; display: block; border: 1px solid transparent; background-clip: padding-box; background-color: transparent;
+  outline: var(--line) solid var(--cell-line, transparent); outline-offset: calc(-1px - var(--line));
+  transition: background-color 0.5s var(--ease) calc(var(--d, 0) * 1ms), outline-color var(--t-state) var(--ease);
+}
+.lp-day[data-step='a'] .lp-cell {
+  --cell-line: color-mix(in srgb, var(--ground) 30%, transparent);
+  animation: lp-cell-in 0.5s var(--ease) both; animation-delay: calc(350ms + var(--i) * 6ms);
+}
+@keyframes lp-cell-in { from { opacity: 0; transform: scale(0.5); } }
+/* prices: the neutral ramp (--r*, --l* map to --p* in landing.css) */
+.lp-day[data-seen~='b1'] .lp-cell { --d: calc(var(--i) * 8); background-color: var(--r0); }
+.lp-day[data-seen~='b2'] .lp-cell { --d: calc(var(--i) * 3); }
+.lp-day[data-seen~='b2'] .lp-cell.s1 { background-color: var(--r1); }
+.lp-day[data-seen~='b2'] .lp-cell.s2 { background-color: var(--r2); }
+.lp-day[data-seen~='b2'] .lp-cell.s3 { background-color: var(--r3); }
+.lp-day[data-seen~='b2'] .lp-cell.s4 { background-color: var(--r4); }
+.lp-day[data-seen~='b5'] .lp-cell { --d: 0; }
+.lp-day[data-seen~='b5'] .lp-cell.s0 { background-color: var(--l0); }
+.lp-day[data-seen~='b5'] .lp-cell.s1 { background-color: var(--l1); }
+.lp-day[data-seen~='b5'] .lp-cell.s2 { background-color: var(--l2); }
+.lp-day[data-seen~='b5'] .lp-cell.s3 { background-color: var(--l3); }
+.lp-day[data-seen~='b5'] .lp-cell.s4 { background-color: var(--l4); }
+.lp-day[data-step='b6'] .lp-cell { --d: calc(var(--j) * 5); }
+.lp-day[data-step='b6'] .lp-cell.f0 { background-color: var(--r0); }
+.lp-day[data-step='b6'] .lp-cell.f1 { background-color: var(--r1); }
+.lp-day[data-step='b6'] .lp-cell.f2 { background-color: var(--r2); }
+.lp-day[data-step='b6'] .lp-cell.f3 { background-color: var(--r3); }
+.lp-day[data-step='b6'] .lp-cell.f4 { background-color: var(--r4); }
+
+/* plan fills: height ∝ MW in the block. Buy is hatched teal (colour is never the only carrier), sell is solid coral. */
+.lp-cell::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; top: calc((1 - var(--lvx, 1)) * 100%); opacity: 0; transition: opacity var(--t-state) var(--ease); }
+.lp-day[data-step='b5'] .lp-cell:is(.buy, .sell)::before { --lvx: var(--lv); opacity: clamp(0, calc(var(--b) - var(--i)), 1); transition: none; }
+.lp-day[data-step='b5'] .lp-cell.buy::before { background: var(--buy-hatch); }
+.lp-day[data-step='b5'] .lp-cell.sell::before { background: var(--sell); }
+/* b6: the day-early plan as dashed frames; a ground hairline inside keeps the dash legible on the darkest shades */
+.lp-day[data-step='b6'] .lp-cell:is(.pbuy, .psell)::before {
+  --lvx: 1; opacity: 1; border: 2px dashed var(--plan-line); outline: 1px solid var(--ground); outline-offset: -3px; transition-delay: 0.35s;
+}
+.lp-day[data-step='b6'] .lp-cell.pbuy::before { --plan-line: var(--teal); }
+.lp-day[data-step='b6'] .lp-cell.psell::before { --plan-line: var(--coral-ink); }
+.lp-day[data-step='b7'] .lp-cell:is(.pbuy, .psell)::before { --lvx: var(--lvs); opacity: 1; }
+.lp-day[data-step='b7'] .lp-cell.pbuy::before { background: var(--buy-hatch); }
+.lp-day[data-step='b7'] .lp-cell.psell::before { background: var(--sell); }
+
+/* marks: the cheapest blocks (teal frame), blocks at the ceiling (coral top bar) */
+.lp-cell::after { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity var(--t-state) var(--ease); }
+.lp-cell.cheap::after { outline: 2px solid var(--teal); outline-offset: -2px; }
+.lp-cell.cap::after { background: linear-gradient(var(--cap-mark), var(--cap-mark)) top / 100% 26% no-repeat; }
+.lp-day:is([data-step='b3'], [data-step='b4']) .lp-cell.cheap::after { opacity: 1; }
+.lp-day[data-step='b4'] .lp-cell.cap::after { opacity: 1; }
+
+/* playhead: a 1px ink line with a square head */
+.lp-day[data-step='b5'] { --b: calc(min(1, var(--sp) / 0.85) * 96); }
+.lp-playhead i { position: absolute; top: calc(var(--c) * -0.2); bottom: 0; left: calc(var(--b) * var(--c) / 4); width: 1px; margin-left: -0.5px; background: var(--ink); }
+.lp-playhead i::before { content: ''; position: absolute; top: 0; left: -3.5px; width: 8px; height: 8px; background: var(--ink); }
+
+/* axes: quarter labels left, hour ticks below, both clear of the bracket */
+.lp-qlabels { display: grid; grid-template-rows: repeat(4, 1fr); align-items: center; justify-items: end; padding-right: calc(var(--bo) + 5px); }
+.lp-qlabels span, .lp-hours span {
+  font: 400 max(14px, calc(var(--c) * 0.36)) / 1 var(--font-mono); letter-spacing: var(--track-mono); color: var(--muted);
+  transition: color 0.6s var(--ease);
+}
+.lp-hours span { position: absolute; top: calc(var(--bo) + 8px); transform: translateX(-2px); }
+.lp-day[data-step='a'] :is(.lp-qlabels, .lp-hours) span { color: var(--mist-teal); }
+
+/* ---------- battery: a hairline case, eight slabs that fill in teal ---------- */
+.lp-battery { display: flex; flex-direction: column-reverse; gap: 3px; padding: 4px; border: var(--line) solid var(--ink); }
+.lp-battery::before {
+  content: ''; position: absolute; top: calc(-7px - var(--line)); left: 35%; width: 30%; height: 7px;
+  border: var(--line) solid var(--ink); border-bottom: 0;
+}
+.lp-battery i { flex: 1; position: relative; background: var(--wash); }
+.lp-battery i::after { content: ''; position: absolute; inset: 0; background: var(--teal); transform-origin: left; transform: scaleX(clamp(0, calc(var(--fill, 0) * 8 - var(--k)), 1)); }
+.lp-batlabel { display: grid; grid-template-columns: auto; align-content: space-between; }
+.lp-batlabel span { font: 400 max(14px, calc(var(--c) * 0.36)) / 1.2 var(--font-mono); letter-spacing: var(--track-mono); text-transform: uppercase; color: var(--muted); }
+.lp-batlabel b { font: 400 max(20px, calc(var(--c) * 0.52)) / 1.1 var(--font-sans); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+
+/* ---------- legend: square swatches, mono labels ---------- */
+.lp-legend {
+  display: flex; align-items: center; gap: calc(var(--c) * 0.6);
+  font: 400 max(14px, calc(var(--c) * 0.36)) / 1.2 var(--font-mono); letter-spacing: var(--track-mono); text-transform: uppercase; color: var(--ink-2);
+}
+.lp-legend [data-k] { display: none; align-items: center; gap: 10px; transform: none; }
+.lp-pin[data-step='b5'] .lp-legend [data-k~='b5'], .lp-pin[data-step='b6'] .lp-legend [data-k~='b6'], .lp-pin[data-step='b7'] .lp-legend [data-k~='b7'] { display: inline-flex; }
+.lp-legend .lp-ms { margin-left: auto; color: var(--muted); }
+.lp i[class^='sw-'] { display: inline-block; width: 18px; height: 18px; flex: none; }
+.lp .sw-buy { background: var(--buy-hatch); }
+.lp .sw-sell { background: var(--sell); }
+.lp .sw-dash { border: 2px dashed var(--teal); border-right-color: var(--coral-ink); border-bottom-color: var(--coral-ink); }
+.lp .sw-band { background: var(--band-fill); }
+
+/* ---------- reduced motion: base.css stops element transitions; pseudo-elements need their own line ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .lp-day::before, .lp-daybk::before, .lp-cell::before, .lp-cell::after, .lp-battery i::after { transition: none; }
+}

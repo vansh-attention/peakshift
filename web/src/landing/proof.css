@@ -1,0 +1,147 @@
+/* Landing story · proof, business case and CTA (ProofStage.tsx). Board units (--c, .at) and step visibility live in
+   landing.css; the stat band, tag, bracket, buttons and figures are the shared primitives (styles/primitives.css). */
+
+/* ---------- ink reveal outside the stage-step rules ----------
+   The proof pin is mounted at data-step="e1", so its claim is held at hairline until the stage is on screen (data-in);
+   the time-based ink in landing.css then runs on arrival. Business and CTA are plain sections: they ink on data-in. */
+@media (prefers-reduced-motion: no-preference) {
+  .lp .lp-proof:not([data-in]) [data-k] .ink-w { color: var(--hairline); animation: none; }
+  .lp .lp-biz:not([data-in]) .ink-w { color: var(--hairline); }
+  .lp .lp-cta:not([data-in]) .ink-w { color: color-mix(in srgb, var(--ground) 22%, var(--abyss)); }
+}
+.lp .lp-biz[data-in] .ink-w { animation: pf-ink 0.7s var(--ease) both; animation-delay: calc(80ms + var(--wi, 0) * 45ms); }
+.lp .lp-cta[data-in] .ink-w { animation: pf-ink-dark 0.7s var(--ease) both; animation-delay: calc(80ms + var(--wi, 0) * 45ms); }
+@keyframes pf-ink { from { color: var(--hairline); } }
+@keyframes pf-ink-dark { from { color: color-mix(in srgb, var(--ground) 22%, var(--abyss)); } }
+
+/* ---------- shared: stat cells on the board (left-aligned, sized in board units) ---------- */
+.lp .pf-band .stat-cell, .lp .pf-gain .stat-cell, .lp .pf-npv .stat-cell {
+  align-items: flex-start; justify-content: flex-start; text-align: left;
+  gap: calc(var(--c) * 0.22); padding: calc(var(--c) * 0.55) calc(var(--c) * 0.7);
+}
+.lp .pf-npv .stat-cell { justify-content: center; padding: calc(var(--c) * 0.35) calc(var(--c) * 0.6); }
+.lp .pf-band .meta, .lp .pf-npv .meta { font-size: max(14px, calc(var(--c) * 0.34)); line-height: 1.25; }
+.lp .pf-band .lp-cap, .lp .pf-gain .lp-cap { max-width: 36ch; }
+
+/* ---------- e1: the capture stat band ---------- */
+.pf-e1 { display: flex; flex-direction: column; }
+.pf-band {
+  flex: none; height: calc(var(--c) * 8.6); margin-top: auto;
+  /* The plane's slot keeps its hairlines (right edge, bottom) while the plane wipes in over it. */
+  background:
+    linear-gradient(var(--hairline), var(--hairline)) calc(15 / 33 * 100%) 0 / var(--line) 100% no-repeat,
+    linear-gradient(var(--hairline), var(--hairline)) 0 100% / calc(15 / 33 * 100%) var(--line) no-repeat;
+}
+.pf-band > .stat-band { height: 100%; grid-template-columns: 15fr 9fr 9fr; }
+/* Figures share one baseline across the band: each sits at the foot of a box as tall as the largest. */
+.pf-fig { display: flex; align-items: flex-end; height: calc(var(--c) * 3.3); }
+.lp .pf-plane .meta { color: var(--mist-teal-2); }
+.lp .pf-plane p {
+  font: 350 max(20px, calc(var(--c) * 0.56)) / 1.3 var(--font-sans); letter-spacing: -0.005em;
+  color: var(--ground); max-width: 30ch; text-wrap: pretty;
+}
+/* The plane wipes in as the stage settles (data, scrubbed; complete by half the step, so a clicker jump lands on it whole). */
+.lp-proof[data-step='e1'] .pf-plane { clip-path: inset(0 calc((1 - min(1, var(--sp) / 0.5)) * 100%) 0 0); }
+.pf-bridge { flex: none; margin-top: calc(var(--c) * 0.6); font: 400 max(17px, calc(var(--c) * 0.5)) / 1.3 var(--font-sans); color: var(--ink-2); }
+.pf-bridge b { font-weight: 400; font-size: max(20px, calc(var(--c) * 0.6)); letter-spacing: -0.01em; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* ---------- e2: cumulative ₹ chart ---------- */
+.lp-e2 { position: absolute; inset: 0; transform: none !important; }
+.lp-cum { --nm: max(14px, calc(var(--c) * 0.34)); }
+.lp-cum > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.cum-grid { stroke: var(--hairline-soft); stroke-width: 1; }
+.cum-base { stroke: var(--hairline); stroke-width: 1; }
+.cum-line { fill: none; stroke-linejoin: round; clip-path: inset(-8px 100% -8px -8px); }
+.lp-proof[data-step='e2'] .cum-line { clip-path: inset(-8px calc((1 - min(1, var(--sp) / 0.8)) * 100%) -8px -8px); }
+.cum-line.k-perfect { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.cum-line.k-ps { stroke: var(--deep-teal); stroke-width: 2.5; }
+.cum-line.k-yday { stroke: var(--ochre); stroke-width: 1.5; }
+.cum-line.k-rule { stroke: var(--quiet); stroke-width: 1.5; }
+
+.cum-yt, .cum-xt {
+  position: absolute; white-space: nowrap; color: var(--muted);
+  font: 400 var(--nm) / 1 var(--font-mono); letter-spacing: var(--track-mono); text-transform: uppercase;
+}
+.cum-yt { left: 0; transform: translateY(calc(-100% - 6px)); }
+.cum-xt { top: calc(100% + 12px); }
+.cum-xt::before { content: ''; position: absolute; left: 0; top: -12px; width: var(--line); height: 6px; background: var(--hairline); }
+
+/* Line ends: a drawn square at the true end, the label (key, name, ₹ lakh) beside it; both arrive as the lines finish. */
+.cum-dot {
+  position: absolute; left: 100%; width: 7px; height: 7px; background: currentColor;
+  transform: translate(-50%, -50%) scale(clamp(0, calc((var(--sp) - 0.78) * 10), 1));
+}
+.cum-end {
+  position: absolute; left: calc(100% + var(--c) * 0.45);
+  display: grid; grid-template-columns: 16px auto; column-gap: 8px; row-gap: 2px; align-items: center; white-space: nowrap;
+  transform: translateY(calc(var(--nm) * -0.62));
+  clip-path: inset(-4px calc((1 - clamp(0, calc((var(--sp) - 0.78) * 10), 1)) * 100%) -4px 0);
+}
+.cum-key { width: 16px; height: 4px; overflow: visible; }
+.cum-key line { stroke: currentColor; stroke-width: 1.5; }
+.cum-nm { font: 400 var(--nm) / 1.2 var(--font-mono); letter-spacing: var(--track-mono); text-transform: uppercase; }
+.cum-end b { grid-column: 2; font: 400 max(20px, calc(var(--c) * 0.52)) / 1.1 var(--font-sans); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.lp-cum .k-perfect { color: var(--ink); }
+.lp-cum .k-ps { color: var(--deep-teal); }
+.lp-cum .k-yday { color: var(--ochre); }
+.lp-cum .cum-end.k-rule { color: var(--muted); }    /* quiet fails text contrast: the rule's words go muted, its marks stay quiet */
+.lp-cum .cum-dot.k-rule, .lp-cum .cum-end.k-rule .cum-key { color: var(--quiet); }
+.cum-end.k-perfect .cum-key line { stroke-dasharray: 4 3; }
+.cum-end.k-ps .cum-key line { stroke-width: 2.5; }
+
+.pf-gain > .stat-band { height: 100%; grid-auto-rows: minmax(0, 1fr); }
+
+/* ---------- business: IRR in square cells against the hurdle ---------- */
+.lp-irrs { display: grid; grid-template-rows: repeat(4, calc(var(--c) * 2)); }
+.lp-irr { display: grid; grid-template-columns: calc(var(--c) * 8) calc(var(--c) * 21) auto; align-items: start; }
+.lp-irr-label { display: flex; flex-direction: column; gap: 2px; padding-right: calc(var(--c) * 0.4); }
+.lp-irr-label b { font: 400 max(16px, calc(var(--c) * 0.46)) / 1.15 var(--font-sans); letter-spacing: -0.005em; color: var(--ink); }
+.lp-irr-label span { font: 400 max(14px, calc(var(--c) * 0.36)) / 1.3 var(--font-sans); color: var(--muted); }
+.lp-irr-bar { display: grid; grid-template-columns: repeat(21, var(--c)); height: var(--c); }
+.lp-irr-bar i { position: relative; border: 2px solid transparent; background-clip: padding-box; background-color: var(--wash); }
+.lp-irr-bar i::after {
+  content: ''; position: absolute; inset: 0; transform-origin: left; transform: scaleX(0);
+  transition: transform 0.35s var(--ease) calc(var(--row) * 140ms + var(--k) * 28ms);
+}
+.lp-irr.ps .lp-irr-bar i::after { background: var(--teal); }
+.lp-irr.mix .lp-irr-bar i::after { background: var(--p4); }
+.lp-irr.rule .lp-irr-bar i::after { background: var(--quiet); }
+.lp-biz[data-in] .lp-irr-bar i.on::after { transform: scaleX(1); }
+.lp-biz[data-in] .lp-irr-bar i.part::after { transform: scaleX(var(--part)); }
+.lp .lp-irr-v { margin-left: calc(var(--c) * 0.35); font-weight: 300; }
+/* The hurdle: a 1px ink dash through the bars, its tag hanging from the foot of the line. */
+.lp-hurdle {
+  position: absolute; z-index: 1; top: calc(var(--c) * -0.3); bottom: calc(var(--c) * 0.7);
+  left: calc((8 + var(--h)) * var(--c)); width: 1px; margin-left: -0.5px;
+  background: repeating-linear-gradient(180deg, var(--ink) 0 4px, transparent 4px 7px);
+}
+.lp-hurdle > .tag { position: absolute; top: 100%; left: 0; transform: translateX(-50%); font-size: max(14px, calc(var(--c) * 0.36)); }
+.pf-npv > .stat-band { height: 100%; }
+
+/* ---------- CTA: the closing abyss field ---------- */
+.lp .lp-plain.lp-cta { background: var(--field-abyss); color: var(--ground); }
+.lp-cta ::selection { background: var(--mist-teal); color: var(--abyss); }
+.lp-cta :focus-visible { outline-color: var(--mist-teal); }
+.lp .pf-cta-frame.at {
+  height: auto; display: flex; flex-direction: column; gap: calc(var(--c) * 1);
+  padding: calc(var(--c) * 1.1) calc(var(--c) * 1.2);
+}
+.lp-cta .lp-claim { color: var(--ground); font-weight: 300; }
+.lp-cta .lp-sub { color: var(--mist-teal-2); }
+.pf-act { display: flex; flex-wrap: wrap; gap: calc(var(--c) * 0.4); }
+.lp .pf-act .btn { font-size: max(14px, calc(var(--c) * 0.38)); padding: calc(var(--c) * 0.3) calc(var(--c) * 0.5); }
+/* The closing signature: the name, very large and light, barely lifted off the field. */
+.pf-mark {
+  display: flex; align-items: flex-end; white-space: nowrap; pointer-events: none; user-select: none;
+  font: 300 calc(var(--c) * 6) / 0.8 var(--font-sans); letter-spacing: var(--track-tight);
+  color: color-mix(in srgb, var(--ground) 12%, transparent);
+}
+.pf-src {
+  font: 400 max(14px, calc(var(--c) * 0.34)) / 1.45 var(--font-mono); letter-spacing: var(--track-mono);
+  text-transform: uppercase; color: var(--mist-teal); max-width: 132ch;
+}
+
+/* ---------- reduced motion: end states (base.css already drops transitions and animations) ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .lp-irr-bar i::after { transition: none; }
+}

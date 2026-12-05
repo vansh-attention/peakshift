@@ -1,0 +1,23 @@
+@import '@fontsource-variable/geist/wght.css';
+@import '@fontsource-variable/geist-mono/wght.css';
+
+/* Reset and browser surfaces, themed from the tokens. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body, #root { height: 100%; }
+body {
+  font-family: var(--font-sans); font-size: 16px; font-weight: 400; line-height: 1.5; color: var(--ink);
+  background-color: var(--ground);
+  font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+::selection { background: var(--deep-teal); color: var(--ground); }
+input, textarea { caret-color: var(--teal); }
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--hairline); }
+::-webkit-scrollbar-thumb:hover { background: var(--quiet); }
+::-webkit-scrollbar-track { background: var(--ground-sunk); }
+html { scrollbar-color: var(--hairline) var(--ground-sunk); }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: var(--line); }
+sup { font-size: 0.45em; vertical-align: super; line-height: 0; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

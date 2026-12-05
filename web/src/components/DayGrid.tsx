@@ -30,7 +30,7 @@ function defaultBlock(day: Day, plan: Plan): number {
 }
 
 /** The trading day as its literal structure: 24 hour columns × 4 quarter-hour rows = 96 cells.
- *  Buy cells fill blue (opacity ∝ MW), sell cells fill orange, idle cells carry a price tick.
+ *  Buy cells fill teal (opacity ∝ MW), sell cells fill coral, idle cells carry a price tick.
  *  Hovering a cell drives the readout below (and the marker on the price chart).
  *  `rule` (the fixed-hours plan) is drawn as dashed frames around its buy and sell windows. */
 export function DayGrid({ day, plan, rule, hb = null, onHover }: {
@@ -47,7 +47,7 @@ export function DayGrid({ day, plan, rule, hb = null, onHover }: {
   const span = (rs: [number, number][]) => rs.map(([a, b]) => `${day.time[a]}–${day.time[b] ?? '24:00'}`).join(', ')
   return (
     <>
-      <div className="daygrid" role="img" aria-label="96 fifteen-minute blocks: blue cells buy, orange cells sell"
+      <div className="daygrid" role="img" aria-label="96 fifteen-minute blocks: teal cells buy, coral cells sell"
         onMouseLeave={() => onHover?.(null)}>
         <div className="dg-corner" />
         {hours.map((h) => <div key={`h${h}`} className="dg-hour">{h % 3 === 0 ? String(h).padStart(2, '0') : ''}</div>)}

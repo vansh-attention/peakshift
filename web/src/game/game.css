@@ -5,19 +5,19 @@
 .gm {
   container: gm / inline-size;
   --gm-ink: var(--ink, #111111);
-  --gm-ink-2: #2b2f36;
-  --gm-blue: var(--blue, #0057ff);
-  --gm-orange: var(--discharge, #ff4d1a);
-  --gm-paper: #ffffff;
-  --gm-line: #d3dced;     /* construction grid */
-  --gm-rule: #9fb0c8;     /* cell rules */
-  --gm-rule-3h: #5f6b7c;  /* every third hour */
-  --gm-dim: #5f6b7c;      /* dim text: 5.4:1 on white */
-  --gm-bar: #7f8ca0;      /* yesterday's price bar: 3.4:1 on white, above the 3:1 floor for graphics */
-  --gm-later: #c3ccd9;
-  --gm-display: var(--display, 'Chakra Petch', 'Archivo', system-ui, sans-serif);
-  --gm-sans: var(--sans, 'Archivo', system-ui, sans-serif);
-  --gm-narrow: var(--narrow, 'Archivo Narrow', 'Archivo', system-ui, sans-serif);
+  --gm-ink-2: var(--ink-2);
+  --gm-blue: var(--teal);
+  --gm-orange: var(--coral);
+  --gm-paper: var(--ground);
+  --gm-line: transparent; /* no construction grid in the clean-room world */
+  --gm-rule: var(--hairline);     /* cell rules */
+  --gm-rule-3h: var(--quiet);  /* every third hour */
+  --gm-dim: var(--muted);      /* dim text: 6.3:1 on ground */
+  --gm-bar: var(--quiet);      /* yesterday's price bar: 3.6:1 on ground, above the 3:1 floor for graphics */
+  --gm-later: var(--hairline-soft);
+  --gm-display: var(--font-sans);
+  --gm-sans: var(--font-sans);
+  --gm-narrow: var(--font-mono);
   position: relative;
   width: 100%;
   align-self: stretch;

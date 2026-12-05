@@ -1,0 +1,94 @@
+/* Shared primitives of the clean-room world: buttons, tabs, tags, modules, the bracket frame, the stat band, figures.
+   Square corners, 0.8px hairlines, mono capitals for anything that names, measures or operates. */
+
+/* ---------- buttons: solid (default), ghost, on-dark ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  font: 400 14px/1.2 var(--font-mono); letter-spacing: var(--track-mono); text-transform: uppercase; white-space: nowrap;
+  padding: 12px 18px; color: var(--ground); background: var(--abyss); border: var(--line) solid var(--abyss); border-radius: 0;
+  transition: background-color var(--t-state) var(--ease), color var(--t-state) var(--ease), border-color var(--t-state) var(--ease);
+}
+.btn:hover { background: var(--deep-teal); border-color: var(--deep-teal); }
+.btn:active { background: var(--ink); border-color: var(--ink); }
+.btn:disabled { background: var(--wash); border-color: var(--wash); color: var(--muted); cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--ink); border-color: var(--ink); padding: 10px 14px; }
+.btn.ghost:hover { background: var(--ink); color: var(--ground); }
+.btn.on-dark { background: transparent; color: var(--ground); border-color: color-mix(in srgb, var(--ground) 85%, transparent); padding: 10px 14px; }
+.btn.on-dark:hover { background: var(--ground); color: var(--abyss); border-color: var(--ground); }
+.btn.on-dark.solid { background: var(--ground); color: var(--abyss); border-color: var(--ground); }
+.btn.on-dark.solid:hover { background: var(--mist-teal); border-color: var(--mist-teal); }
+.btn .arw { width: 14px; height: 10px; flex: none; }
+
+/* ---------- mono caption / source line (never a kicker above a heading) ---------- */
+.meta { font: 400 14px/1.4 var(--font-mono); letter-spacing: var(--track-mono); text-transform: uppercase; color: var(--muted); }
+
+/* ---------- tabs: mono capitals, the active one carries a drawn square ---------- */
+.tabs { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); }
+.tab {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 0;
+  font: 400 14px/1.2 var(--font-mono); letter-spacing: var(--track-mono); text-transform: uppercase; color: var(--muted);
+  transition: color var(--t-state) var(--ease);
+}
+.tab::before { content: ''; width: 6px; height: 6px; background: currentColor; transform: scale(0); transition: transform var(--t-state) var(--ease); }
+.tab:hover { color: var(--ink); }
+.tab[aria-pressed='true'], .tab[aria-selected='true'], .tab[aria-current='page'], .tab.on { color: var(--ink); }
+.tab[aria-pressed='true']::before, .tab[aria-selected='true']::before, .tab[aria-current='page']::before, .tab.on::before { transform: scale(1); }
+
+/* ---------- tag: a boxed mono label that points at what it names ---------- */
+.tag {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; white-space: nowrap;
+  font: 400 14px/1 var(--font-mono); letter-spacing: var(--track-mono); text-transform: uppercase;
+  color: var(--ink); background: var(--ground); border: var(--line) solid var(--ink);
+}
+.tag svg { width: 12px; height: 10px; flex: none; }
+.tag.coral { color: var(--coral-ink); border-color: var(--coral-ink); }
+.tag.teal { color: var(--deep-teal); border-color: var(--deep-teal); }
+.tag.on-dark { color: var(--ground); background: transparent; border-color: color-mix(in srgb, var(--ground) 85%, transparent); }
+
+/* ---------- module: an exhibit framed by a hairline, titled by its finding ---------- */
+.module { border-top: var(--line) solid var(--hairline); padding-top: var(--s5); }
+.module > h2, .module-title { font: 300 32px/1.1 var(--font-sans); letter-spacing: var(--track-tight); color: var(--ink); text-wrap: balance; }
+
+/* ---------- bracket: the viewfinder frame around the one object a screen is about ---------- */
+.bracket { position: relative; --bk: var(--ink); --bk-line: var(--hairline); }
+.bracket::before { content: ''; position: absolute; inset: 0; border: var(--line) solid var(--bk-line); pointer-events: none; }
+.bracket > .bk { position: absolute; width: var(--bracket); height: var(--bracket); background: var(--bk); pointer-events: none; z-index: 2; }
+.bracket > .bk.tl { left: calc(var(--bracket) / -2); top: calc(var(--bracket) / -2); }
+.bracket > .bk.tr { right: calc(var(--bracket) / -2); top: calc(var(--bracket) / -2); }
+.bracket > .bk.bl { left: calc(var(--bracket) / -2); bottom: calc(var(--bracket) / -2); }
+.bracket > .bk.br { right: calc(var(--bracket) / -2); bottom: calc(var(--bracket) / -2); }
+.bracket.on-dark { --bk: var(--ground); --bk-line: color-mix(in srgb, var(--ground) 55%, transparent); }
+.bracket.bare::before { display: none; }
+
+/* ---------- stat band: hairline cells, one deep-teal plane carries the answer ---------- */
+.stat-band { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-top: var(--line) solid var(--hairline); border-left: var(--line) solid var(--hairline); }
+.stat-band.vertical { grid-auto-flow: row; }
+.stat-cell {
+  display: flex; flex-direction: column; justify-content: center; align-items: center; gap: var(--s3); text-align: center;
+  padding: var(--s7) var(--s6); border-right: var(--line) solid var(--hairline); border-bottom: var(--line) solid var(--hairline);
+  background: var(--ground); color: var(--ink); min-width: 0;
+}
+.stat-cell .meta { color: var(--ink-2); }
+.stat-cell.plane { background: var(--deep-teal); color: var(--ground); align-items: flex-start; text-align: left; border-color: var(--deep-teal); }
+.stat-cell.plane .meta { color: var(--mist-teal-2); }   /* 7.2:1 on deep teal; mist-teal is 4.5:1, under the projector floor */
+.stat-cell.plane p { font: 300 clamp(24px, 2.2vw, 32px)/1.15 var(--font-sans); letter-spacing: var(--track-tight); text-wrap: balance; }
+.stat-cell.quiet .fig { color: var(--muted); }
+
+/* ---------- figure: light tabular numerals (replaces the 5×7 matrix numerals) ---------- */
+.fig {
+  display: inline-flex; align-items: baseline; gap: 0.04em; white-space: nowrap; vertical-align: bottom;
+  font-family: var(--font-sans); font-weight: 250; letter-spacing: var(--track-tight); line-height: 0.92;
+  font-variant-numeric: tabular-nums lining-nums; font-feature-settings: 'tnum' 1, 'lnum' 1;
+  color: var(--ink);
+}
+.fig .fig-unit { font-weight: 300; font-size: 0.62em; letter-spacing: 0; margin-right: 0.04em; }
+.fig .fig-sup { font-size: 0.45em; align-self: flex-start; margin-top: -0.1em; font-weight: 300; }
+.fig.is-empty { color: var(--hairline-soft); }
+.fig-ink { color: var(--ink); }
+.fig-blue { color: var(--deep-teal); }
+.fig-dim { color: var(--muted); }
+.fig-orange { color: var(--coral-ink); }
+.fig-paper { color: var(--ground); }
+.fig-paper.is-empty { color: color-mix(in srgb, var(--ground) 30%, transparent); }
+.fig-anim .fig-v { animation: fig-in 0.5s var(--ease) both; }
+@keyframes fig-in { from { opacity: 0.15; transform: translateY(0.12em); } }

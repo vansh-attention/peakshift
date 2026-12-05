@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.env.*
+data/raw/
+.ipynb_checkpoints/
+
+# Impeccable design-tool scratch (reference captures are third-party imagery)
+.impeccable/reference/
+.impeccable/tmp/
+.impeccable/hook.cache.json

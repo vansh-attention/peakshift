@@ -6,7 +6,7 @@ import { useWidth } from './useWidth'
 
 /** Price panel (actual, conformal band, P50) with the stored-energy strip of the selected plan.
  *  Left margin matches the DayGrid's label column (44px) so the time axes line up. */
-export function PlanChart({ day, plan }: { day: Day; plan: Plan }) {
+export function PlanChart({ day, plan, hb = null }: { day: Day; plan: Plan; hb?: number | null }) {
   const [ref, w] = useWidth<HTMLDivElement>()
   const L = 44, R = 0, T = 30, priceH = 280, gap = 26, socH = 56
   const H = T + priceH + gap + socH + 6
@@ -38,6 +38,13 @@ export function PlanChart({ day, plan }: { day: Day; plan: Plan }) {
         <text x={Math.min(cx(peak) + 10, w - 150)} y={yP(day.actual[peak]) - 10} className="lbl-cap">{day.time[peak]} · ₹{num(day.actual[peak])}</text>
         <rect x={cx(trough) - 5} y={yP(day.actual[trough]) - 5} width={10} height={10} fill="var(--blue)" />
         <text x={cx(trough)} y={yP(day.actual[trough]) + 22} textAnchor="middle" className="lbl-strong">{day.time[trough]} · ₹{num(day.actual[trough])}</text>
+        {hb != null && (
+          // Linked to the hovered cell: the same block on the price line and the stored-energy strip.
+          <g aria-hidden>
+            <line x1={cx(hb)} x2={cx(hb)} y1={T} y2={q0 + socH} stroke="var(--ink)" strokeWidth={1} />
+            <rect x={cx(hb) - 6} y={yP(day.actual[hb]) - 6} width={12} height={12} fill="#fff" stroke="var(--ink)" strokeWidth={2.5} />
+          </g>
+        )}
         <text x={L} y={q0 - 8} className="lbl-strong">Stored energy, MWh</text>
         <line x1={L} x2={w - R} y1={yQ(0)} y2={yQ(0)} stroke="var(--rule)" />
         <path d={area<number>().x(cx).y0(yQ(0)).y1((i) => yQ(Math.max(0, plan.soc[i])))(idx) ?? ''} fill="var(--blue)" opacity={0.14} />

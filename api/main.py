@@ -5,27 +5,59 @@ Run:  PYTHONPATH=src .venv/Scripts/python -m uvicorn api.main:app --port 8000
 
 from __future__ import annotations
 
+import datetime as dt  # `date` is shadowed by the day() handler's path parameter
+import hashlib
+import importlib.metadata
 import json
 import math
+import os
+import tempfile
 from dataclasses import asdict, fields, replace
 from functools import lru_cache
+from pathlib import Path
+from typing import Annotated, Literal, NamedTuple
 
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+import peakshift.evaluate as _evaluate_mod
+import peakshift.optimize.dispatch as _dispatch_mod
 from peakshift import finance
 from peakshift.backtest import day_matrix, load_prices
 from peakshift.data.build import PROCESSED, ROOT
 from peakshift.evaluate import scenario_prices
-from peakshift.optimize.dispatch import DT, Battery, naive_schedule, optimise_day, schedule_value
+from peakshift.optimize.dispatch import DT, Battery, optimise_day, schedule_value
+from peakshift.simulate import (
+    fixed_rule_schedule,
+    full_power_blocks,
+    leftover_mwh,
+    net_cash_path,
+    preset_copy_yesterday,
+    preset_noon_rule,
+    simulate_intent,
+)
 
 # Telemetry off: the installed opentelemetry-api is older than FastAPI expects, and we need none.
 app = FastAPI(title="PeakShift API", telemetry={"tracing": False, "metrics": False, "logs": False, "auto_configure": False})
-DIST = ROOT / "web" / "dist"
+
+
+def _dist_dir() -> Path:
+    """The built React app; PEAKSHIFT_DIST (absolute, or relative to the repo root) overrides it."""
+    raw = os.environ.get("PEAKSHIFT_DIST", "").strip()
+    if not raw:
+        return ROOT / "web" / "dist"
+    p = Path(raw)
+    return p if p.is_absolute() else ROOT / p
+
+
+DIST = _dist_dir()
+DEFAULT_CAP = 10000.0  # ₹/MWh, the IEX day-ahead ceiling for the forecast period
 
 
 # ---------- cached data ----------
@@ -39,6 +71,28 @@ def forecasts() -> pd.DataFrame:
     fc = pd.read_parquet(PROCESSED / "forecast_dam.parquet")
     fc["date"] = pd.to_datetime(fc["date"])
     return fc
+
+
+@lru_cache(maxsize=1)
+def _forecast_days() -> dict:
+    """date -> that day's 96 forecast rows sorted by block (only complete days)."""
+    out = {}
+    for d, g in forecasts().groupby("date"):
+        if len(g) == 96:
+            out[pd.Timestamp(d)] = g.sort_values("block").reset_index(drop=True)
+    return out
+
+
+def forecast_day(d: pd.Timestamp) -> pd.DataFrame | None:
+    """The 96 forecast rows for a date, or None. Do not mutate the returned frame."""
+    return _forecast_days().get(d)
+
+
+@lru_cache(maxsize=1)
+def caps() -> pd.Series:
+    """Price cap in force on each date (max of the cap column)."""
+    df = load_prices("dam")
+    return df.groupby("date")["cap"].max()
 
 
 def proof() -> dict | None:
@@ -73,6 +127,110 @@ def soc_path(charge: np.ndarray, discharge: np.ndarray, bat: Battery) -> np.ndar
     return e0 + np.cumsum((bat.eta * charge - discharge / bat.eta) * DT)
 
 
+def iso(d: pd.Timestamp) -> str:
+    return d.date().isoformat()
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """FastAPI's 422, but JSON-safe: the error echoes the bad input, and a NaN or Infinity literal
+    there would otherwise turn the 422 into a 500 (JSON has no non-finite numbers)."""
+    return JSONResponse(status_code=422, content={"detail": clean(jsonable_encoder(exc.errors()))})
+
+
+# ---------- featured days (env overridable) ----------
+DEFAULT_DEMO_DAY = "2026-11-29"   # the game day in the demo
+DEFAULT_STORY_DAY = "2026-12-02"  # the landing story day
+
+
+def _pick_day(env: str, default: str) -> str:
+    """Env value if it is a date with a full forecast, else the default (else the last forecast day)."""
+    days = _forecast_days()
+    raw = os.environ.get(env, "").strip()
+    if raw:
+        try:
+            ts = pd.Timestamp(raw)
+            if not pd.isna(ts):  # "NaT" parses without raising
+                d = ts.normalize()
+                if d in days:
+                    return iso(d)
+        except (ValueError, TypeError, OverflowError, AttributeError):
+            pass
+    if pd.Timestamp(default) in days:
+        return default
+    return iso(max(days)) if days else default
+
+
+DEMO_DAY = _pick_day("PEAKSHIFT_DEMO_DAY", DEFAULT_DEMO_DAY)
+STORY_DAY = _pick_day("PEAKSHIFT_STORY_DAY", DEFAULT_STORY_DAY)
+
+
+# ---------- shared plan helpers ----------
+def plan_payload(sched: pd.DataFrame, actual: np.ndarray, bat: Battery) -> dict:
+    """One plan valued at ACTUAL prices: flows, SoC, per-block ₹ (cash), running ₹ (cum), totals."""
+    c = sched["charge_mw"].to_numpy()
+    dis = sched["discharge_mw"].to_numpy()
+    cash = net_cash_path(sched, actual, bat)
+    return {
+        "charge": c,
+        "discharge": dis,
+        "soc": soc_path(c, dis, bat),
+        "cash": cash,
+        "cum": np.cumsum(cash),
+        **schedule_value(sched, actual, bat),
+    }
+
+
+class RefPlans(NamedTuple):
+    perfect: pd.DataFrame
+    scenario: pd.DataFrame | None  # None when the date has no forecast
+    naive_rule: pd.DataFrame
+
+
+def scenario_schedule(fd: pd.DataFrame, bat: Battery) -> pd.DataFrame:
+    """PeakShift's plan for a day: the LP on the expected price over its P10/P50/P90 forecast."""
+    return optimise_day(scenario_prices(fd["p10"], fd["p50"], fd["p90"]), bat)
+
+
+@lru_cache(maxsize=128)
+def reference_plans(d: pd.Timestamp, bat: Battery) -> RefPlans:
+    """Hindsight, PeakShift scenario and fixed-rule schedules for a date. Do not mutate the frames."""
+    actual = prices().loc[d].to_numpy()
+    fd = forecast_day(d)
+    scen = scenario_schedule(fd, bat) if fd is not None else None
+    return RefPlans(perfect=optimise_day(actual, bat), scenario=scen, naive_rule=fixed_rule_schedule(bat))
+
+
+def _parse_day(date: str) -> pd.Timestamp:
+    try:
+        d = pd.Timestamp(date)
+    except (ValueError, TypeError, OverflowError):
+        raise HTTPException(422, f"Bad date {date!r}")
+    # NaT parses without raising; "-1" parses as year -1, which datetime.date cannot hold
+    if pd.isna(d) or not 1 <= d.year <= 9999:
+        raise HTTPException(422, f"Bad date {date!r}")
+    if d.tzinfo is not None:
+        d = d.tz_localize(None)  # keep the wall-clock date the caller wrote
+    return d.normalize()
+
+
+def _game_day(d: pd.Timestamp) -> tuple[np.ndarray, pd.DataFrame]:
+    """Actual prices and forecast rows for a game date, or a 404 that names the valid range."""
+    if d not in prices().index:
+        raise HTTPException(404, f"No price data for {iso(d)}")
+    fd = forecast_day(d)
+    if fd is None:
+        days = _forecast_days()
+        raise HTTPException(
+            404, f"No forecast for {iso(d)}: game days run {iso(min(days))} to {iso(max(days))}"
+        )
+    return prices().loc[d].to_numpy(), fd
+
+
+def _battery(power: float, energy: float, rte: float, cycles: float, wear: float) -> Battery:
+    return Battery(power_mw=power, energy_mwh=energy, rte=rte, cycles_per_day=cycles, deg_cost_rs_per_mwh=wear)
+
+
 # ---------- endpoints ----------
 @app.get("/api/meta")
 def meta():
@@ -84,6 +242,8 @@ def meta():
         "data_start": p.index.min().date().isoformat(),
         "data_end": p.index.max().date().isoformat(),
         "n_days": int(len(p)),
+        "demo_day": DEMO_DAY,
+        "story_day": STORY_DAY,
         "battery": asdict(Battery()),
         "project": asdict(finance.Project()),
         "assumptions": [
@@ -110,18 +270,15 @@ def day(
     p = prices()
     if d not in p.index:
         raise HTTPException(404, f"No price data for {date}")
-    bat = Battery(power_mw=power, energy_mwh=energy, rte=rte, cycles_per_day=cycles, deg_cost_rs_per_mwh=wear)
+    bat = _battery(power, energy, rte, cycles, wear)
     actual = p.loc[d].to_numpy()
 
-    f = forecasts()
-    fd = f[f["date"] == d].sort_values("block")
-    has_fc = len(fd) == 96
+    fd = forecast_day(d)
+    has_fc = fd is not None
+    ref = reference_plans(d, bat)
 
     def plan(sched: pd.DataFrame) -> dict:
-        c = sched["charge_mw"].to_numpy()
-        dis = sched["discharge_mw"].to_numpy()
-        v = schedule_value(sched, actual, bat)
-        return {"charge": c, "discharge": dis, "soc": soc_path(c, dis, bat), **v}
+        return plan_payload(sched, actual, bat)
 
     out = {
         "date": d.date().isoformat(),
@@ -130,20 +287,232 @@ def day(
         "actual": actual,
         "has_forecast": has_fc,
         "plans": {
-            "perfect": plan(optimise_day(actual, bat)),
-            "naive_rule": plan(naive_schedule(bat)),
+            "perfect": plan(ref.perfect),
+            "naive_rule": plan(ref.naive_rule),
         },
     }
     if has_fc:
         for col in ["p10", "p50", "p90", "lo80", "hi80", "naive1"]:
             out[col] = fd[col].to_numpy()
-        out["plans"]["scenario"] = plan(optimise_day(scenario_prices(fd["p10"], fd["p50"], fd["p90"]), bat))
+        out["plans"]["scenario"] = plan(ref.scenario)
         out["plans"]["forecast"] = plan(optimise_day(fd["p50"].to_numpy(), bat))
         out["plans"]["yesterday"] = plan(optimise_day(fd["naive1"].to_numpy(), bat))
     perfect = out["plans"]["perfect"]["net_rs"]
     for v in out["plans"].values():
         v["capture"] = v["net_rs"] / perfect if perfect > 0 else None
     return clean(out)
+
+
+def _solver_versions() -> str:
+    out = []
+    for pkg in ("pulp", "highspy"):
+        try:
+            out.append(f"{pkg}={importlib.metadata.version(pkg)}")
+        except importlib.metadata.PackageNotFoundError:
+            out.append(f"{pkg}=?")
+    return ";".join(out)
+
+
+def scenario_nets(dates: list, bat: Battery) -> np.ndarray:
+    """Net ₹ of PeakShift's scenario plan on each date at actual prices, exactly as /api/simulate
+    scores it (plans.scenario.net_rs).
+
+    About 1,000 LPs take several seconds, so the result is cached in the temp folder under a hash
+    of every input (prices, forecasts, battery) and of the code and solver that compute it: any
+    change recomputes. A missing, unreadable or unwritable cache only costs the recompute.
+    """
+    days, p = _forecast_days(), prices()
+    h = hashlib.sha256()
+    h.update(repr(sorted(asdict(bat).items())).encode())
+    for mod in (_dispatch_mod, _evaluate_mod):
+        h.update(Path(mod.__file__).read_bytes())
+    h.update(_solver_versions().encode())
+    for d in dates:
+        h.update(iso(d).encode())
+        for k in ("p10", "p50", "p90"):
+            h.update(np.ascontiguousarray(days[d][k].to_numpy(dtype=float)).tobytes())
+        h.update(np.ascontiguousarray(p.loc[d].to_numpy(dtype=float)).tobytes())
+    path = Path(tempfile.gettempdir()) / "peakshift-cache" / f"scenario_net_{h.hexdigest()[:32]}.npy"
+    try:
+        cached = np.load(path, allow_pickle=False)
+        if cached.shape == (len(dates),) and np.isfinite(cached).all():
+            return cached
+    except (OSError, ValueError, EOFError):
+        pass
+    out = np.array([
+        schedule_value(scenario_schedule(days[d], bat), p.loc[d].to_numpy(), bat)["net_rs"] for d in dates
+    ], dtype=float)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(f"{path.stem}.{os.getpid()}.tmp")
+        with open(tmp, "wb") as fh:
+            np.save(fh, out)
+        os.replace(tmp, path)  # atomic: a reader never sees half a file
+    except OSError:
+        pass
+    return out
+
+
+@lru_cache(maxsize=1)
+def game_longrun() -> dict | None:
+    """Every forecast day, default battery: how a copier and a noon rule fare against PeakShift.
+
+    The headline captures and perfect daily ₹ come from proof.json. The two human presets are run
+    through the simulator and valued with schedule_value at actual prices. The daily head-to-head
+    (copier vs PeakShift) re-solves PeakShift's scenario plan for every day, exactly as
+    /api/simulate scores it (`scenario_nets`): proof.json's daily series is rounded to whole
+    rupees, which would count days where both earn the same as copier wins.
+    """
+    pr = proof()
+    if pr is None:
+        return None
+    bat = Battery()
+    pb = pr.get("meta", {}).get("battery")
+    if pb is not None and pb != asdict(bat):
+        return None  # proof.json was built for another battery; its numbers would not match
+    s, st = pr["series"], pr["strategies"]
+    p = prices()
+    days = _forecast_days()
+    dates = pd.to_datetime(pd.Series(s["date"]))
+    keep = np.array([d in p.index and d in days for d in dates])
+    dates = list(dates[keep])
+    perfect = np.asarray(s["perfect"], dtype=float)[keep]
+    actual = p.loc[dates].to_numpy()
+    yesterday = np.vstack([days[d]["naive1"].to_numpy() for d in dates])
+
+    noon = simulate_intent(preset_noon_rule(), bat)
+    copy_net = np.array([
+        schedule_value(simulate_intent(preset_copy_yesterday(yesterday[i], bat), bat), actual[i], bat)["net_rs"]
+        for i in range(len(dates))
+    ])
+    noon_net = np.array([schedule_value(noon, actual[i], bat)["net_rs"] for i in range(len(dates))])
+    scen = scenario_nets(dates, bat)
+
+    total = perfect.sum()
+    wins = copy_net > scen
+    losses = scen > copy_net
+    pos = perfect > 0
+    return clean({
+        "n_days": len(dates),
+        "period": [iso(dates[0]), iso(dates[-1])],
+        "peakshift": st["scenario"]["capture"],
+        "peakshift_ci": st["scenario"]["capture_ci"],
+        "yesterday_lp": st["forecast_naive1"]["capture"],
+        "fixed_rule": st["naive_rule"]["capture"],
+        "copy_yesterday": copy_net.sum() / total,
+        "noon_rule": noon_net.sum() / total,
+        "copier_wins_share": wins.mean(),
+        "copier_win_avg_rs": (copy_net - scen)[wins].mean() if wins.any() else 0.0,
+        "peakshift_win_avg_rs": (scen - copy_net)[losses].mean() if losses.any() else 0.0,
+        "p10_capture": {
+            "peakshift": np.percentile(scen[pos] / perfect[pos], 10),
+            "copy_yesterday": np.percentile(copy_net[pos] / perfect[pos], 10),
+        },
+    })
+
+
+@app.get("/api/game/{date}")
+def game(
+    date: str,
+    power: float = Query(1.0, gt=0, le=50),
+    energy: float = Query(2.0, gt=0, le=200),
+    rte: float = Query(0.88, gt=0.5, le=1.0),
+    cycles: float = Query(1.0, gt=0, le=3),
+    wear: float = Query(500.0, ge=0, le=5000),
+):
+    """Everything needed to paint a day, and deliberately NOT the day's actual prices."""
+    d = _parse_day(date)
+    _, fd = _game_day(d)
+    bat = _battery(power, energy, rte, cycles, wear)
+    yesterday = fd["naive1"].to_numpy()  # actual prices of d-1, PeakShift's information horizon
+    cap = caps().get(d, np.nan)
+    n_buy, n_sell = full_power_blocks(bat)
+    days = _forecast_days()
+    return clean({
+        "date": iso(d),
+        "weekday": d.day_name(),
+        "yesterday_date": iso(d - pd.Timedelta(days=1)),
+        "time": [block_time(b) for b in range(96)],
+        "yesterday": yesterday,
+        "cap": float(cap) if pd.notna(cap) else DEFAULT_CAP,
+        "forecast": {k: fd[k].to_numpy() for k in ("p10", "p50", "p90")},
+        "battery": asdict(bat),
+        "full_power_blocks": {"buy": n_buy, "sell": n_sell},
+        "presets": {
+            "copy_yesterday": preset_copy_yesterday(yesterday, bat),
+            "noon_rule": preset_noon_rule(),
+        },
+        "range": {"start": iso(min(days)), "end": iso(max(days))},
+        "longrun": game_longrun() if bat == Battery() else None,
+    })
+
+
+class SimulateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    date: dt.date
+    intent: Annotated[list[Literal[-1, 0, 1]], Field(min_length=96, max_length=96)]
+    power: float = Field(1.0, gt=0, le=50)
+    energy: float = Field(2.0, gt=0, le=200)
+    rte: float = Field(0.88, gt=0.5, le=1.0)
+    cycles: float = Field(1.0, gt=0, le=3)
+    wear: float = Field(500.0, ge=0, le=5000)
+
+    @field_validator("intent", mode="before")
+    @classmethod
+    def _plain_ints(cls, v):
+        # Literal would accept 1.0 and true; the game only ever sends the integers -1, 0, 1.
+        if isinstance(v, list) and any(type(x) is not int for x in v):
+            raise ValueError("intent entries must be the integers -1, 0 or 1")
+        return v
+
+
+@app.post("/api/simulate")
+def simulate(body: SimulateIn):
+    """Score a painted day against PeakShift's scenario plan, hindsight and the fixed rule."""
+    d = pd.Timestamp(body.date)
+    actual, fd = _game_day(d)
+    bat = _battery(body.power, body.energy, body.rte, body.cycles, body.wear)
+
+    sim = simulate_intent(body.intent, bat)
+    cash = net_cash_path(sim, actual, bat)
+    clipped = sim["clipped"].tolist()
+    you = {
+        "intent": sim["intent"].to_numpy(),
+        "charge": sim["charge_mw"].to_numpy(),
+        "discharge": sim["discharge_mw"].to_numpy(),
+        "soc": sim["soc_mwh"].to_numpy(),  # the simulator's own SoC (it can end above the start)
+        "clipped": clipped,
+        "cash": cash,
+        "cum": np.cumsum(cash),
+        **schedule_value(sim, actual, bat),
+        "leftover_mwh": leftover_mwh(sim, bat),
+        "n_clipped": sum(1 for c in clipped if c),
+    }
+    ref = reference_plans(d, bat)
+    plans = {
+        "you": you,
+        "scenario": plan_payload(ref.scenario, actual, bat),
+        "perfect": plan_payload(ref.perfect, actual, bat),
+        "naive_rule": plan_payload(ref.naive_rule, actual, bat),
+    }
+    perfect = plans["perfect"]["net_rs"]
+    for v in plans.values():
+        v["capture"] = v["net_rs"] / perfect if perfect > 0 else None
+
+    vs = you["net_rs"] - plans["scenario"]["net_rs"]
+    band = 0.005 * max(perfect, 0.0)
+    outcome = "tie" if abs(vs) <= band else ("win" if vs > 0 else "loss")
+    return clean({
+        "date": iso(d),
+        "weekday": d.day_name(),
+        "battery": asdict(bat),
+        "time": [block_time(b) for b in range(96)],
+        "actual": actual,
+        "yesterday": fd["naive1"].to_numpy(),
+        "plans": plans,
+        "result": {"vs_scenario_rs": vs, "outcome": outcome, "tie_band_rs": band},
+    })
 
 
 @lru_cache(maxsize=1)
@@ -205,19 +574,36 @@ def post_finance(body: ProjectIn):
 
 
 # ---------- static site (built React app) ----------
+NOT_FOUND = {"detail": "Not found"}
+
 if DIST.exists():
     if (DIST / "assets").exists():
         app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):
-        f = DIST / path
-        if path and f.is_file():
-            return FileResponse(f)
-        return FileResponse(DIST / "index.html")
+        if path.lower() == "api" or path.lower().startswith("api/"):
+            return JSONResponse(NOT_FOUND, status_code=404)  # unknown API paths never get HTML
+        root = DIST.resolve()
+        index = root / "index.html"
+        if path:
+            f = (root / path).resolve()
+            if not f.is_relative_to(root):
+                return JSONResponse(NOT_FOUND, status_code=404)  # refuse anything outside dist
+            if f.is_file() and f != index:
+                return FileResponse(f)
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+
+
+_B0 = Battery()
+_DEFAULT_KW = {"power": _B0.power_mw, "energy": _B0.energy_mwh, "rte": _B0.rte,
+               "cycles": _B0.cycles_per_day, "wear": _B0.deg_cost_rs_per_mwh}
 
 
 @app.on_event("startup")
 def _warm() -> None:
-    """Load parquet files and the market heatmap once, so the first demo click is instant."""
-    prices(); forecasts(); _market()
+    """Load data, the market heatmap, the long-run game stats (several seconds on the very first
+    run, then cached on disk) and the demo day once, so the first demo click is instant."""
+    prices(); forecasts(); _forecast_days(); caps(); _market(); game_longrun()
+    day(DEMO_DAY, **_DEFAULT_KW)
+    game(DEMO_DAY, **_DEFAULT_KW)

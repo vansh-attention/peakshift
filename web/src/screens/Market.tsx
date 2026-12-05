@@ -29,7 +29,7 @@ export function Market({ meta, go }: { meta: Meta; go: (p: string) => void }) {
         notes={<>
           <p><b>{rs(hi! - lo!)}</b> per MWh between the cheapest and dearest block, on a single day.</p>
           {m && <p><b>{pct(m.share_at_cap)}</b> of all 15-minute blocks since April 2022 cleared at the exchange's price cap.</p>}
-          <button className="btn" onClick={() => go('plan')}>Plan a battery for this day →</button>
+          <button className="btn" onClick={() => go(day ? `plan?d=${day.date}` : 'plan')}>Plan a battery for this day →</button>
         </>}>
         {day ? <PriceOnly day={day} /> : <div className="skeleton">Loading prices…</div>}
       </Exhibit>

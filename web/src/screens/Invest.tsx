@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { HBars } from '../components/Bars'
 import { Exhibit } from '../components/Exhibit'
 import { api, type Proof } from '../lib/api'
+import { FIN_DEFAULTS, financeBody, merchantLakh } from '../lib/assumptions'
 import { num, pct, rsShort } from '../lib/format'
 import { useAsync } from '../lib/hooks'
 
@@ -25,17 +26,20 @@ const MIXES = [
 
 export function Invest({ proof }: { proof: Proof | null }) {
   const backtestRev = proof?.strategies?.scenario?.rs_per_mw_year as number | undefined
-  const [capex, setCapex] = useState(0.75)        // ₹ Cr per MWh
-  const [vgf, setVgf] = useState(0)               // ₹ lakh per MWh
-  const [merchant, setMerchant] = useState(backtestRev ? Math.round(backtestRev / 1e5) : 30) // ₹ lakh / MW-yr
-  const [tender, setTender] = useState(2.3)       // ₹ lakh / MW-month
-  const [share, setShare] = useState(0.5)
-  const [rate, setRate] = useState(0.11)
-  const body = {
-    capex_rs_per_mwh: capex * 1e7, vgf_rs_per_mwh: vgf * 1e5, merchant_rs_per_mw_year: merchant * 1e5,
-    tender_rs_per_mw_month: tender * 1e5, contracted_share: share, discount_rate: rate,
-  }
-  const { data, error, loading } = useAsync(() => api.finance(body), [capex, vgf, merchant, tender, share, rate], 120)
+  // Same defaults as the landing's business beat (lib/assumptions), so both show the same IRRs.
+  const [capex, setCapex] = useState(FIN_DEFAULTS.capexCrPerMwh)
+  const [vgf, setVgf] = useState(FIN_DEFAULTS.vgfLakhPerMwh)
+  const [merchant, setMerchant] = useState(() => merchantLakh(backtestRev))
+  const [tender, setTender] = useState(FIN_DEFAULTS.tenderLakhPerMwMonth)
+  const [share, setShare] = useState(FIN_DEFAULTS.contractedShare)
+  const [rate, setRate] = useState(FIN_DEFAULTS.discountRate)
+  // The proof can arrive after this screen mounts: adopt the backtest revenue unless the slider was moved.
+  const touched = useRef(false)
+  useEffect(() => { if (backtestRev && !touched.current) setMerchant(merchantLakh(backtestRev)) }, [backtestRev])
+  const body = financeBody(merchant, {
+    capexCrPerMwh: capex, vgfLakhPerMwh: vgf, tenderLakhPerMwMonth: tender, contractedShare: share, discountRate: rate,
+  })
+  const { data, error, loading } = useAsync(() => api.finance(body), [capex, vgf, merchant, tender, share, rate], 60)
   const best = data ? MIXES.reduce((a, b) => (data.mixes[b.k].npv > data.mixes[a.k].npv ? b : a)) : null
   return (
     <>
@@ -46,7 +50,7 @@ export function Invest({ proof }: { proof: Proof | null }) {
       <div className="toolbar">
         <Field id="cx" label="Capex" value={capex} min={0.4} max={2} step={0.05} fmt={(v) => `₹${num(v, 2)} Cr/MWh`} onChange={setCapex} />
         <Field id="vg" label="VGF grant" value={vgf} min={0} max={30} step={1} fmt={(v) => `₹${num(v)} lakh/MWh`} onChange={setVgf} />
-        <Field id="mr" label="Merchant revenue" value={merchant} min={10} max={60} step={1} fmt={(v) => `₹${num(v)} lakh/MW-yr`} onChange={setMerchant} />
+        <Field id="mr" label="Merchant revenue" value={merchant} min={10} max={60} step={1} fmt={(v) => `₹${num(v)} lakh/MW-yr`} onChange={(v) => { touched.current = true; setMerchant(v) }} />
         <Field id="td" label="Tender tariff" value={tender} min={1.5} max={3} step={0.05} fmt={(v) => `₹${num(v, 2)} lakh/MW-mo`} onChange={setTender} />
         <Field id="sh" label="Contracted share" value={share} min={0} max={1} step={0.05} fmt={(v) => pct(v, 0)} onChange={setShare} />
         <Field id="dr" label="Discount rate" value={rate} min={0.06} max={0.16} step={0.005} fmt={(v) => pct(v)} onChange={setRate} />

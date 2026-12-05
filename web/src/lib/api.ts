@@ -14,6 +14,8 @@ export type Day = {
 export type Meta = {
   forecast_start: string; forecast_end: string; data_start: string; data_end: string; n_days: number
   battery: Battery; project: Record<string, number>; assumptions: string[]
+  /** Game/console demo day and landing-story day (env-overridable on the server). */
+  demo_day?: string; story_day?: string
 }
 export type Market = { months: string[]; hours: number[]; values: number[][]; share_at_cap: number }
 export type FinanceMix = {

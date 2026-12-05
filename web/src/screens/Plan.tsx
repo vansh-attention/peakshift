@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Exhibit } from '../components/Exhibit'
 import { BigNumber } from '../components/BigNumber'
 import { DayGrid } from '../components/DayGrid'
 import { PlanChart } from '../components/PlanChart'
+import { StratBars } from '../components/StratBars'
 import { api, type Meta, type Plan as PlanT } from '../lib/api'
 import { longDate, num, pct, rs } from '../lib/format'
 import { useAsync } from '../lib/hooks'
@@ -29,23 +30,30 @@ function Range({ id, label, value, min, max, step, fmt, onChange }: {
   )
 }
 
-export function Plan({ meta }: { meta: Meta }) {
-  const [date, setDate] = useState(meta.forecast_end)
+/** Fallback when the API has no demo day: a typical out-of-sample day (PeakShift 97.8% vs the 977-day 97.7%). */
+const CONSOLE_DAY = '2024-09-11'
+const inRange = (d: string | undefined, meta: Meta) => !!d && d >= meta.forecast_start && d <= meta.forecast_end
+
+export function Plan({ meta, date: linked }: { meta: Meta; date?: string }) {
+  const [date, setDate] = useState(() => [linked, meta.demo_day, CONSOLE_DAY].find((d) => inRange(d, meta)) ?? meta.forecast_end)
+  useEffect(() => { if (linked && inRange(linked, meta)) setDate(linked) }, [linked, meta])
   const [power, setPower] = useState(1)
   const [energy, setEnergy] = useState(2)
   const [rte, setRte] = useState(0.88)
   const [cycles, setCycles] = useState(1)
   const [wear, setWear] = useState(500)
   const [sel, setSel] = useState<Key>('scenario')
+  const [hb, setHb] = useState<number | null>(null)
   const { data: day, error, loading } = useAsync(
     (signal) => api.day(date, { power, energy, rte, cycles, wear }, signal),
-    [date, power, energy, rte, cycles, wear], 120)
+    [date, power, energy, rte, cycles, wear], 40)
 
   const plans = day?.plans
   const shown: Key = plans && !plans[sel] ? 'perfect' : sel
   const plan = plans?.[shown] as PlanT | undefined
   const label = STRATS.find((s) => s.key === shown)!.label
   const fc = plans?.scenario, nv = plans?.naive_rule
+  const gap = plan && nv ? Math.round(plan.net_rs) - Math.round(nv.net_rs) : null
 
   return (
     <>
@@ -79,24 +87,17 @@ export function Plan({ meta }: { meta: Meta }) {
             <div>
               <div className="coords">{label} · valued at actual prices</div>
               <BigNumber value={rs(plan.net_rs)} label={label} />
-              {fc && shown === 'scenario' && plans?.perfect && nv ? (
-                <div className="plane">
-                  <b>{pct(fc.capture)} captured</b>
-                  <span>of the perfect-hindsight {rs(plans.perfect.net_rs)} · fixed-hours rule {rs(nv.net_rs)}</span>
+              {gap != null && shown !== 'naive_rule' ? (
+                // The earned gap, rounded first so the printed arithmetic adds up (₹10,284 − ₹6,216 = +₹4,068).
+                <div className={`plane${gap < 0 ? ' ink' : ''}`}>
+                  <b>{gap < 0 ? '−' : '+'}{rs(Math.abs(gap))}</b>
+                  <span>{gap < 0 ? 'behind' : 'over'} the fixed-hours rule ({rs(nv!.net_rs)}) · {pct(plan.capture)} of perfect hindsight</span>
                 </div>
-              ) : <div className="plane" style={{ background: 'var(--ink)' }}><b>{pct(plan.capture)} captured</b><span>of perfect hindsight</span></div>}
-              <div className="figs">
-                {STRATS.filter((s) => plans?.[s.key]).map((s) => {
-                  const p = plans![s.key]!
-                  return (
-                    <button key={s.key} className="fig" aria-pressed={shown === s.key} onClick={() => setSel(s.key)}>
-                      <span className="k"><span>{s.label}</span><span className="cap">{pct(p.capture)}</span></span>
-                      <span className="v" style={{ fontSize: 30 }}>{rs(p.net_rs)}</span>
-                      <span className="f">{s.foot}</span>
-                    </button>
-                  )
-                })}
-              </div>
+              ) : <div className="plane ink"><b>{pct(plan.capture)}</b><span>of perfect hindsight{plans?.perfect ? ` (${rs(plans.perfect.net_rs)})` : ''}</span></div>}
+              <StratBars selected={shown} onSelect={(k) => setSel(k as Key)} perfect={plans?.perfect?.net_rs ?? null}
+                rows={STRATS.filter((s) => s.key !== 'perfect' && plans?.[s.key]).map((s) => ({
+                  key: s.key, label: s.label, foot: s.foot, net: plans![s.key]!.net_rs, capture: plans![s.key]!.capture,
+                }))} />
             </div>
           }>
           <div className="legend" aria-hidden>
@@ -107,8 +108,8 @@ export function Plan({ meta }: { meta: Meta }) {
             <span><i className="sw sellcell" />Sell (discharge)</span>
           </div>
           <div className={`dim-load${loading ? ' loading' : ''}`}>
-            <PlanChart day={day} plan={plan} />
-            <DayGrid day={day} plan={plan} />
+            <DayGrid day={day} plan={plan} rule={nv} hb={hb} onHover={setHb} />
+            <PlanChart day={day} plan={plan} hb={hb} />
           </div>
           {fc && nv && (
             <p className="lede">

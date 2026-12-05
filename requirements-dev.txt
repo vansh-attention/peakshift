@@ -1,0 +1,9 @@
+-r requirements.txt
+uvicorn>=0.55
+httpx>=0.29
+pytest>=8
+scipy>=1.13
+lightgbm>=4.5
+scikit-learn>=1.5
+plotly>=5.24
+streamlit>=1.40

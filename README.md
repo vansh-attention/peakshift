@@ -24,7 +24,7 @@ The API serves the built site from `web\dist`. Everything runs offline: the font
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\pip install -r requirements-dev.txt
 cd web; npm install; npm run build; cd ..
 ```
 

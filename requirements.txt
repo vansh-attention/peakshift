@@ -1,15 +1,10 @@
-pandas>=2.2
-numpy>=2.0
-pyarrow>=17
-requests>=2.32
-lightgbm>=4.5
-scikit-learn>=1.5
-pulp>=2.9
-highspy>=1.7
-plotly>=5.24
-streamlit>=1.40
-pytest>=8
-fastapi>=0.165
-uvicorn>=0.55
-httpx>=0.29
-scipy>=1.13
+# Runtime dependencies of the API (api/main.py -> src/peakshift). Vercel installs this file.
+# Training, Streamlit, tests and the local server: pip install -r requirements-dev.txt
+fastapi==0.165.1
+pydantic==2.14.4
+numpy==2.5.5
+pandas==3.1.2
+pyarrow==26.0.1
+PuLP==4.3.1
+highspy==1.16.1
+requests==2.34.2

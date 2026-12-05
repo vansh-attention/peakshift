@@ -10,7 +10,7 @@ set "PY=%~dp0.venv\Scripts\python.exe"
 
 if not exist "%PY%" (
   echo [PeakShift] Python not found at .venv\Scripts\python.exe
-  echo [PeakShift] Create it:  python -m venv .venv  then  .venv\Scripts\pip install -r requirements.txt
+  echo [PeakShift] Create it:  python -m venv .venv  then  .venv\Scripts\pip install -r requirements-dev.txt
   pause
   exit /b 1
 )

@@ -12,7 +12,6 @@ import math
 
 import numpy as np
 import pandas as pd
-from scipy import stats
 
 from peakshift.optimize.dispatch import Battery, naive_schedule, optimise_day, schedule_value
 
@@ -86,12 +85,14 @@ def diebold_mariano(e1: np.ndarray, e2: np.ndarray, lags: int = 7) -> dict:
     if var <= 0:
         return {"stat": 0.0, "p_value": 1.0, "mean_loss_diff": float(d.mean()), "n_days": n}
     stat = d.mean() / math.sqrt(var / n)
+    from scipy import stats  # lazy: the API never calls this, and scipy costs ~1.3 s of import
     p = 2 * (1 - stats.norm.cdf(abs(stat)))
     return {"stat": float(stat), "p_value": float(p), "mean_loss_diff": float(d.mean()), "n_days": n}
 
 
 def rank_metrics(fc: pd.DataFrame, cols=("p50", "naive1", "naive7"), k: int = 8) -> dict:
     """Per day: Spearman(forecast, actual) and overlap of the k cheapest / k dearest blocks."""
+    from scipy import stats  # lazy, as in diebold_mariano
     out = {c: {"spearman": [], "top_hit": [], "bottom_hit": []} for c in cols}
     for _, g in fc.groupby("date"):
         if len(g) != 96:

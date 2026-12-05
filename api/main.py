@@ -11,6 +11,7 @@ import importlib.metadata
 import json
 import math
 import os
+import sys
 import tempfile
 from dataclasses import asdict, fields, replace
 from functools import lru_cache
@@ -25,6 +26,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+# Vercel sets no PYTHONPATH: make src/ importable from here (a no-op locally, where start.bat sets it).
+_SRC = Path(__file__).resolve().parents[1] / "src"
+if _SRC.is_dir() and str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
 
 import peakshift.evaluate as _evaluate_mod
 import peakshift.optimize.dispatch as _dispatch_mod
@@ -58,6 +64,7 @@ def _dist_dir() -> Path:
 
 DIST = _dist_dir()
 DEFAULT_CAP = 10000.0  # ₹/MWh, the IEX day-ahead ceiling for the forecast period
+ON_VERCEL = bool(os.environ.get("VERCEL"))  # "1" on Vercel at build and run time
 
 
 # ---------- cached data ----------
@@ -325,20 +332,22 @@ def scenario_nets(dates: list, bat: Battery) -> np.ndarray:
     h = hashlib.sha256()
     h.update(repr(sorted(asdict(bat).items())).encode())
     for mod in (_dispatch_mod, _evaluate_mod):
-        h.update(Path(mod.__file__).read_bytes())
+        h.update(Path(mod.__file__).read_bytes().replace(b"\r\n", b"\n"))  # same hash on a CRLF checkout
     h.update(_solver_versions().encode())
     for d in dates:
         h.update(iso(d).encode())
         for k in ("p10", "p50", "p90"):
             h.update(np.ascontiguousarray(days[d][k].to_numpy(dtype=float)).tobytes())
         h.update(np.ascontiguousarray(p.loc[d].to_numpy(dtype=float)).tobytes())
-    path = Path(tempfile.gettempdir()) / "peakshift-cache" / f"scenario_net_{h.hexdigest()[:32]}.npy"
-    try:
-        cached = np.load(path, allow_pickle=False)
-        if cached.shape == (len(dates),) and np.isfinite(cached).all():
-            return cached
-    except (OSError, ValueError, EOFError):
-        pass
+    name = f"scenario_net_{h.hexdigest()[:32]}.npy"
+    path = Path(tempfile.gettempdir()) / "peakshift-cache" / name  # scratch copy (/tmp on Vercel)
+    for candidate in (PROCESSED / "cache" / name, path):  # shipped copy first (read-only on Vercel)
+        try:
+            cached = np.load(candidate, allow_pickle=False)
+            if cached.shape == (len(dates),) and np.isfinite(cached).all():
+                return cached
+        except (OSError, ValueError, EOFError):
+            pass
     out = np.array([
         schedule_value(scenario_schedule(days[d], bat), p.loc[d].to_numpy(), bat)["net_rs"] for d in dates
     ], dtype=float)
@@ -576,7 +585,7 @@ def post_finance(body: ProjectIn):
 # ---------- static site (built React app) ----------
 NOT_FOUND = {"detail": "Not found"}
 
-if DIST.exists():
+if DIST.exists() and not ON_VERCEL:  # on Vercel the CDN serves the site
     if (DIST / "assets").exists():
         app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
 
@@ -604,6 +613,8 @@ _DEFAULT_KW = {"power": _B0.power_mw, "energy": _B0.energy_mwh, "rte": _B0.rte,
 def _warm() -> None:
     """Load data, the market heatmap, the long-run game stats (several seconds on the very first
     run, then cached on disk) and the demo day once, so the first demo click is instant."""
+    if ON_VERCEL:
+        return  # lazy on Vercel: a cold start pays only for the request in hand
     prices(); forecasts(); _forecast_days(); caps(); _market(); game_longrun()
     day(DEMO_DAY, **_DEFAULT_KW)
     game(DEMO_DAY, **_DEFAULT_KW)

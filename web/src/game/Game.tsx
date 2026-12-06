@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GridNumber } from '../components/GridNumber'
 import { EPS, maxAbsDiff, simulateIntent, type Clip, type SimOut } from '../lib/sim'
-import { daysBetween, dayMonth, dayMonthYear, isoShift, mwh2, pct1, rsSigned, shortDay, weekday, weekdayShort } from './fmt'
-import { ApiError, fetchGame, postSimulate, type ApiErrorKind, type GameDay, type SimResult } from './gameApi'
+import { clockIST, daysBetween, dayMonth, dayMonthYear, isoShift, mwh2, pct1, rsSigned, shortDay, todayIST, weekday, weekdayShort } from './fmt'
+import { ApiError, fetchGame, loadLock, postLock, postSimulate, saveLock, type ApiErrorKind, type GameDay, type LockResult, type SimResult, type StoredLock } from './gameApi'
+import { DatePicker } from './DatePicker'
 import { GameGrid, HourLabels, SocStrip, type CellView } from './GameGrid'
 import { Results } from './Results'
 import { standingLine, verdict } from './verdict'
@@ -20,20 +21,29 @@ const SEAL_MS = 300          // seal-opening flash
 const SETTLING_AFTER_MS = 150
 const PRESET_MS = 600        // left-to-right preset fill
 
-type Phase = 'paint' | 'settling' | 'opening' | 'running' | 'done'
-type ChipId = 'last' | 'summer' | 'winter' | 'random'
+/** 'locked': a day IEX has not cleared, both plans sealed (nothing to score until its prices arrive). */
+type Phase = 'paint' | 'settling' | 'opening' | 'running' | 'done' | 'locked'
+/** 'next': the first day IEX has not cleared; 'pick': any day from the calendar (or a random one). */
+type ChipId = 'last' | 'summer' | 'winter' | 'next' | 'pick'
 type Tool = 1 | -1 | 0
 
 const CLIP_REASON: Record<Exclude<Clip, ''>, string> = { full: 'Battery full', empty: 'Battery empty', cycle: 'Daily cycle used' }
 const EMPTY = () => new Array<number>(BLOCKS).fill(0)
+const sameIntent = (a: number[], b: number[]) => a.length === b.length && a.every((v, i) => v === b[i])
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
-/** One sentence for a failed run, with the start.bat hint when nothing answered. */
-function runErrText(e: unknown): string {
+/** One sentence for a failed run or lock, with the start.bat hint when nothing answered. */
+function runErrText(e: unknown, locking = false): string {
+  const what = locking ? "The plan didn't lock" : "The run didn't settle"
   if (e instanceof ApiError && e.kind === 'offline' && e.status === 0) {
-    return "The run didn't settle: the PeakShift API isn't reachable. Start it with start.bat, then press R."
+    return `${what}: the PeakShift API isn't reachable. Start it with start.bat, then press R.`
   }
   if (e instanceof ApiError && e.kind === 'outdated') return `${e.message} Then press R.`
-  return `The run didn't settle: ${errText(e).replace(/[.\s]+$/, '')}. Press R to try again.`
+  return `${what}: ${errText(e).replace(/[.\s]+$/, '')}. Press R to try again.`
+}
+/** Has IEX published an open day's prices yet (about 1 pm IST the day before), and when that is in words. */
+function clearsInfo(clearsAt: string | null | undefined, yIso: string): { future: boolean; when: string } {
+  const at = clearsAt ? Date.parse(clearsAt) : NaN
+  return { future: !Number.isFinite(at) || Date.now() < at, when: yIso === todayIST() ? 'today' : `on ${weekday(yIso)}` }
 }
 
 /** Dev-only URL flags for screenshots and checks, read from the hash query (#play?auto=1&d=2026-12-02):
@@ -62,9 +72,11 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
 
   // ---- day selection + data
   const [chip, setChip] = useState<ChipId>(() =>
-    dev.date == null || dev.date === lastDay ? 'last' : dev.date === SUMMER_DAY ? 'summer' : dev.date === WINTER_DAY ? 'winter' : 'random')
-  const [randomDate, setRandomDate] = useState<string | null>(dev.date)
-  const date = chip === 'last' ? lastDay : chip === 'summer' ? SUMMER_DAY : chip === 'winter' ? WINTER_DAY : (randomDate ?? lastDay)
+    dev.date == null || dev.date === lastDay ? 'last' : dev.date === SUMMER_DAY ? 'summer' : dev.date === WINTER_DAY ? 'winter' : 'pick')
+  const [picked, setPicked] = useState<string | null>(dev.date)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const pickBtn = useRef<HTMLButtonElement>(null)
+  const date = chip === 'last' ? lastDay : chip === 'summer' ? SUMMER_DAY : chip === 'winter' ? WINTER_DAY : (picked ?? lastDay)
   const [day, setDay] = useState<GameDay | null>(null)
   const [loadErr, setLoadErr] = useState<{ date: string; msg: string; kind: ApiErrorKind } | null>(null)
   const [reload, setReload] = useState(0)
@@ -99,6 +111,9 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
   const [runErr, setRunErr] = useState<string | null>(null)
   const [nudge, setNudge] = useState(false)
   const runCtl = useRef<AbortController | null>(null)
+  // An open day's sealed plans, and a plan locked earlier in this browser that was loaded back in.
+  const [lock, setLock] = useState<LockResult | null>(null)
+  const [restored, setRestored] = useState<(StoredLock & { date: string }) | null>(null)
 
   const preview: SimOut | null = useMemo(() => (day ? simulateIntent(intent, day.battery) : null), [intent, day])
   const painted = intent.some((v) => v !== 0)
@@ -114,7 +129,7 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
 
   const toPaint = useCallback(() => {
     runCtl.current?.abort()
-    setPhase('paint'); setSim(null); setK(-1); setSlow(false); setRunErr(null)
+    setPhase('paint'); setSim(null); setLock(null); setK(-1); setSlow(false); setRunErr(null)
   }, [])
 
   useEffect(() => () => { runCtl.current?.abort(); if (presetAnim.current) cancelAnimationFrame(presetAnim.current.raf) }, [])
@@ -179,7 +194,17 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
     setRunErr(null); setPhase('settling'); setSlow(false)
     const t = setTimeout(() => setSlow(true), SETTLING_AFTER_MS)
     const local = simulateIntent(sent, day.battery)
+    const open = day.settled === false
     try {
+      if (open) {
+        // Nobody knows this day's prices yet: seal both plans now; R races them once IEX clears the day.
+        const res = await postLock(day.date, sent, ctl.signal)
+        if (ctl.signal.aborted) return
+        saveLock(day.date, sent)
+        setLock(res)
+        setPhase(reduced ? 'locked' : 'opening')
+        return
+      }
       const res = await postSimulate(day.date, sent, ctl.signal)
       if (ctl.signal.aborted) return
       if (import.meta.env.DEV) {
@@ -193,7 +218,7 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
       if (reduced) { setK(BLOCKS - 1); setPhase('done') } else setPhase('opening')
     } catch (e) {
       if (ctl.signal.aborted) return
-      setRunErr(runErrText(e))
+      setRunErr(runErrText(e, open))
       setPhase('paint')
     } finally {
       clearTimeout(t)
@@ -213,9 +238,25 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
 
   useEffect(() => {
     if (phase !== 'opening') return
-    const t = setTimeout(() => { setRunKey((n) => n + 1); setPhase('running') }, SEAL_MS)
+    const toLocked = !!lock && lock.date === date
+    const t = setTimeout(() => {
+      if (toLocked) setPhase('locked')
+      else { setRunKey((n) => n + 1); setPhase('running') }
+    }, SEAL_MS)
     return () => clearTimeout(t)
-  }, [phase])
+  }, [phase, lock, date])
+
+  // A plan locked earlier in this browser comes back when its day is opened again: on a day that has
+  // cleared since, R now races it on the real prices; on a still-open day, R seals it again.
+  useEffect(() => {
+    if (!ready || !day || phase !== 'paint' || restored?.date === day.date || intent.some((v) => v !== 0)) return
+    const saved = loadLock(day.date)
+    if (!saved) return
+    // Syncing from localStorage (an outside store) once per day, guarded by `restored`: no render loop.
+    // eslint-disable-next-line react/set-state-in-effect
+    setIntent(saved.intent.slice())
+    setRestored({ ...saved, date: day.date })
+  }, [ready, day, phase, intent, restored])
 
   useRunClock({
     running: phase === 'running',
@@ -237,16 +278,36 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
 
   // ---- day chips
   const range = day?.range ?? null
+  const nextDay = range?.open?.[0] ?? null
   const pickChip = useCallback((c: ChipId) => {
-    if (c === 'random') {
-      if (!range) return
-      const n = daysBetween(range.start, range.end)
-      setRandomDate(isoShift(range.start, Math.floor(Math.random() * (n + 1))))
+    if (c === 'next') {
+      if (!nextDay) return
+      setPicked(nextDay)
     }
+    if (c === 'pick' && !picked) return
     setChip(c)
+    setPickerOpen(false)
     toPaint()
     setHover(null)
-  }, [range, toPaint])
+  }, [nextDay, picked, toPaint])
+  /** Any date: a named day lights its own chip, the first open day lights "Tomorrow". */
+  const pickDate = useCallback((iso: string) => {
+    setPicked(iso)
+    setChip(iso === lastDay ? 'last' : iso === SUMMER_DAY ? 'summer' : iso === WINTER_DAY ? 'winter' : iso === nextDay ? 'next' : 'pick')
+    setPickerOpen(false)
+    toPaint()
+    setHover(null)
+  }, [lastDay, nextDay, toPaint])
+  /** A random cleared day (never an open one: there is nothing to race on it yet). */
+  const pickRandom = useCallback(() => {
+    if (!range) return
+    const n = daysBetween(range.start, range.end)
+    pickDate(isoShift(range.start, Math.floor(Math.random() * (n + 1))))
+  }, [range, pickDate])
+  const closePicker = useCallback((refocus: boolean) => {
+    setPickerOpen(false)
+    if (refocus) pickBtn.current?.focus()
+  }, [])
   const another = useCallback(() => {
     const order: ChipId[] = ['last', 'summer', 'winter']
     pickChip(order[(order.indexOf(chip) + 1) % order.length])
@@ -273,8 +334,10 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
       b: () => setTool(1), s: () => setTool(-1), e: () => setTool(0),
       d: () => { if (ready) applyPreset(day?.presets.copy_yesterday) },
       c: clear,
-      r: () => { if (phase === 'done') replay(); else void run() },
-      '1': () => pickChip('last'), '2': () => pickChip('summer'), '3': () => pickChip('winter'), '0': () => pickChip('random'),
+      r: () => { if (phase === 'done') replay(); else if (phase !== 'locked') void run() },
+      '1': () => pickChip('last'), '2': () => pickChip('summer'), '3': () => pickChip('winter'),
+      t: () => pickChip('next'),
+      '0': () => { if (range && !busy) setPickerOpen((o) => !o) },
       ...(phase === 'running' || phase === 'opening' ? { escape: skip } : {}),
     }
   })
@@ -296,7 +359,9 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
   const cap = Math.max(day?.cap ?? 1, 1)
   const revealedTo = phase === 'running' ? k : phase === 'done' ? BLOCKS - 1 : -1
   const showSim = sim && sim.date === day?.date ? sim : null
-  const sealed = !showSim || phase === 'paint' || phase === 'settling' || phase === 'opening'
+  const showLock = phase === 'locked' && lock && lock.date === day?.date ? lock : null
+  const openDay = !!day && day.date === date && day.settled === false
+  const sealed = showLock ? false : !showSim || phase === 'paint' || phase === 'settling' || phase === 'opening'
 
   const youCells: CellView[] | null = useMemo(() => {
     if (!day || !preview) return null
@@ -317,6 +382,21 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
 
   const psCells: CellView[] | null = useMemo(() => {
     if (!day) return null
+    if (showLock) {
+      // PeakShift's sealed plan for a day nobody knows yet: grey bars are its forecast, ticks yesterday's level.
+      const s = showLock.plans.scenario
+      return Array.from({ length: BLOCKS }, (_, b): CellView => {
+        const net = s.discharge[b] - s.charge[b]
+        return {
+          kind: net > 1e-6 ? 'sell' : net < -1e-6 ? 'buy' : 'idle',
+          level: Math.min(1, Math.abs(net) / P),
+          blocked: false,
+          bar: Math.min(1, Math.max(0, showLock.forecast.p50[b] / cap)),
+          actual: false,
+          tick: Math.min(1, Math.max(0, day.yesterday[b] / cap)),
+        }
+      })
+    }
     return Array.from({ length: BLOCKS }, (_, b): CellView => {
       const rev = !!showSim && b <= revealedTo
       if (!rev || !showSim) {
@@ -333,7 +413,7 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
         tick: Math.min(1, Math.max(0, day.yesterday[b] / cap)),
       }
     })
-  }, [day, showSim, revealedTo, P, cap])
+  }, [day, showSim, showLock, revealedTo, P, cap])
 
   // ---- copy (D-1 comes from the selected date until its own data arrives, never from the previous day's data)
   const yIso = ready ? day.yesterday_date : isoShift(date, -1)
@@ -348,7 +428,10 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
   if (day && hover != null) {
     const rev = !!showSim && hover <= revealedTo
     const t = day.time[hover]
-    if (rev && showSim) {
+    if (showLock) {
+      const f = showLock.forecast
+      readout = `${weekdayShort(day.date)} ${t} · PeakShift expects ${rsSigned(f.p50[hover])}/MWh (${rsSigned(f.p10[hover])}–${rsSigned(f.p90[hover])}) · yesterday ${rsSigned(day.yesterday[hover])}`
+    } else if (rev && showSim) {
       readout = `${weekdayShort(day.date)} ${t} · ${rsSigned(showSim.actual[hover])}/MWh actual · yesterday ${rsSigned(day.yesterday[hover])}`
     } else {
       readout = `${shortDay(day.yesterday_date)} · ${t} · ${rsSigned(day.yesterday[hover])}/MWh (yesterday)`
@@ -367,6 +450,8 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
     if (y.n_clipped > 0) parts.push(`${y.n_clipped} ${y.n_clipped === 1 ? 'cell' : 'cells'} trimmed${leftover ? '' : ' by the battery'}`)
     if (leftover) parts.push(`${mwh2(y.leftover_mwh)} MWh left at midnight: bought, never sold, worth ₹0 here`)
     readout = parts.length ? parts.join(' · ') : 'Every cell ran at full power and the battery ended the day empty.'
+  } else if (day && showLock) {
+    readout = `Point at a cell: PeakShift's forecast for ${weekday(day.date)} beside yesterday's price.`
   } else if (day && phase === 'paint') {
     readout = `Point at a cell to read its price. Bar height = price, up to the ${rsSigned(day.cap)} cap.`
     if (preview) {
@@ -394,15 +479,20 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
   const youCum = showSim && revealedTo >= 0 ? showSim.plans.you.cum[revealedTo] : 0
   const psCum = showSim && revealedTo >= 0 ? showSim.plans.scenario.cum[revealedTo] : 0
   const clock = day && revealedTo >= 0 ? day.time[revealedTo] : '00:00'
-  const live = phase === 'done' && showSim ? (() => { const v = verdict(showSim, day?.longrun ?? null); return `${v.head} ${v.body}` })() : ''
+  const live = phase === 'done' && showSim ? (() => { const v = verdict(showSim, day?.longrun ?? null); return `${v.head} ${v.body}` })()
+    : showLock ? `Locked in for ${weekday(showLock.date)}. PeakShift's plan is open; both race once IEX clears the day.` : ''
 
+  // The open day is "Tomorrow" when it is (IST), "Today" just after midnight before a refresh, else its weekday.
+  const tIst = todayIST()
+  const nextLabel = nextDay ? (nextDay === isoShift(tIst, 1) ? 'Tomorrow' : nextDay === tIst ? 'Today' : weekday(nextDay)) : ''
   const chips: { id: ChipId; key: string; label: string; sub: string | null }[] = [
     { id: 'last', key: '1', label: `Last ${weekday(lastDay)}`, sub: dayMonth(lastDay) },
     { id: 'summer', key: '2', label: 'Summer weekday', sub: dayMonth(SUMMER_DAY) },
     { id: 'winter', key: '3', label: 'Winter weekday', sub: dayMonth(WINTER_DAY) },
-    // A random day can fall in any of three years, so it carries its year.
-    { id: 'random', key: '0', label: 'Random day', sub: chip === 'random' && randomDate ? dayMonthYear(randomDate) : null },
+    ...(nextDay ? [{ id: 'next' as const, key: 'T', label: nextLabel, sub: dayMonth(nextDay) }] : []),
   ]
+  const clears = openDay && day ? clearsInfo(day.clears_at, day.yesterday_date) : null
+  const restoredHere = restored && restored.date === day?.date && phase === 'paint' && sameIntent(restored.intent, intent) ? restored : null
 
   const tools: { v: Tool; key: string; label: string; cls: string }[] = [
     { v: 1, key: 'B', label: 'Buy', cls: 'buy' },
@@ -424,10 +514,26 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
             {loading && day && <span className="gm-stamp">Loading {shortDay(date)}</span>}
             <div className="gm-chips" role="group" aria-label="Choose a day">
               {chips.map((c) => (
-                <button key={c.id} type="button" className="gm-chip" aria-pressed={chip === c.id} disabled={busy || (c.id === 'random' && !range)} onClick={() => pickChip(c.id)}>
+                <button key={c.id} type="button" className={`gm-chip${c.id === 'next' ? ' open' : ''}`} aria-pressed={chip === c.id} disabled={busy} onClick={() => pickChip(c.id)}
+                  title={c.id === 'next' ? 'Not cleared at IEX yet: plan it now, race it once the prices are in' : undefined}>
                   <span className="gm-key">{c.key}</span>{c.label}{c.sub && <small>{c.sub}</small>}
                 </button>
               ))}
+              <div className="gm-pickwrap">
+                <button ref={pickBtn} type="button" className="gm-chip gm-pick" aria-pressed={chip === 'pick'} aria-haspopup="dialog" aria-expanded={pickerOpen}
+                  aria-label={chip === 'pick' && picked ? `Pick a date: ${dayMonthYear(picked)}` : 'Pick a date'} title="Pick a date (0)"
+                  disabled={busy || !range} onClick={() => setPickerOpen((o) => !o)}>
+                  <span className="gm-key">0</span>
+                  <svg className="gm-cal" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="11.5" /><path d="M1.5 6.5h13M5 1v3.5M11 1v3.5" /></svg>
+                  {/* A picked day can fall in any of three years, so it carries its year. */}
+                  {chip === 'pick' && picked && <small className="gm-picked">{dayMonthYear(picked)}</small>}
+                  <svg className="gm-chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" /></svg>
+                </button>
+                {pickerOpen && range && (
+                  <DatePicker value={date} start={range.start} end={range.end} open={range.open ?? []} today={tIst}
+                    onPick={pickDate} onRandom={pickRandom} onClose={closePicker} anchor={pickBtn} />
+                )}
+              </div>
             </div>
           </header>
 
@@ -437,6 +543,18 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
               <b>Over {lr.n_days} days</b> ({dayMonthYear(lr.period[0])} – {dayMonthYear(lr.period[1])}), planned the day before, PeakShift kept{' '}
               <b className="n">{pct1(lr.peakshift)}</b> [{(lr.peakshift_ci[0] * 100).toFixed(1)}–{(lr.peakshift_ci[1] * 100).toFixed(1)}] of the hindsight profit.
               Copying yesterday&rsquo;s best hours kept <b className="n">{pct1(lr.copy_yesterday)}</b>.
+            </p>
+          ) : restoredHere ? (
+            <p className="gm-fair">
+              <b>Your plan locked {shortDay(restoredHere.at.slice(0, 10))}, {clockIST(restoredHere.at)}</b> is back.{' '}
+              {openDay ? <>Press R to seal it again beside PeakShift&rsquo;s plan.</> : <>{dWd}&rsquo;s prices have cleared since: press R to race it on them.</>}
+            </p>
+          ) : openDay && clears ? (
+            <p className="gm-fair">
+              <b>Shading = {yWd} {dayMonth(yIso)}&rsquo;s real prices,</b> the latest IEX has cleared.{' '}
+              {clears.future
+                ? <>{dWd}&rsquo;s prices clear around 1 pm {clears.when}: nobody knows them yet, PeakShift included.</>
+                : <>IEX published {dWd}&rsquo;s prices after 1 pm {clears.when}: refresh the data to race them.</>}
             </p>
           ) : (
             <p className="gm-fair">
@@ -504,10 +622,11 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
                 </div>
                 <GameGrid
                   cells={psCells}
-                  label={sealed ? "PeakShift's plan, sealed until you run" : "PeakShift's plan at actual prices"}
+                  label={showLock ? `PeakShift's sealed plan for ${weekday(showLock.date)}, from its forecast`
+                    : sealed ? `PeakShift's plan, sealed until you ${openDay ? 'lock in' : 'run'}` : "PeakShift's plan at actual prices"}
                   sealed={sealed}
                   opening={phase === 'opening'}
-                  sealText={phase === 'settling' && slow ? 'Settling…' : 'Sealed until you run'}
+                  sealText={phase === 'settling' && slow ? (openDay ? 'Sealing…' : 'Settling…') : openDay ? 'Sealed until you lock in' : 'Sealed until you run'}
                   playhead={phase === 'running' ? revealedTo : null}
                   onHover={sealed ? undefined : setHover}
                 />
@@ -515,8 +634,10 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
               </div>
 
               <div className="gm-foot">
-                <span className="gm-legend"><i className="lg-y" />Grey bar: yesterday&rsquo;s price</span>
-                <span className="gm-legend"><i className="lg-a" /><span>Ink bar: the real price, <span className="gm-long">revealed </span>as the day plays</span></span>
+                <span className="gm-legend"><i className="lg-y" />Grey bar: yesterday&rsquo;s price{showLock ? <>; on PeakShift&rsquo;s row, its forecast</> : null}</span>
+                {openDay
+                  ? <span className="gm-legend"><i className="lg-open" />Real prices: not cleared yet</span>
+                  : <span className="gm-legend"><i className="lg-a" /><span>Ink bar: the real price, <span className="gm-long">revealed </span>as the day plays</span></span>}
                 <span className="gm-legend"><i className="lg-t" />Tick: yesterday&rsquo;s level</span>
                 {chip === 'winter' && <span className="gm-footnote">On days like this the textbook plan works; most days aren&rsquo;t like this.</span>}
               </div>
@@ -525,8 +646,42 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
 
           <aside className="gm-side" aria-label="Game status">
             {phase === 'done' && showSim ? (
-              <Results sim={showSim} longrun={day?.longrun ?? null} onReplay={replay} onAnother={another} onRandom={() => pickChip('random')} onPlan={toPlan} />
-            ) : phase === 'running' || phase === 'opening' ? (
+              <Results sim={showSim} longrun={day?.longrun ?? null} onReplay={replay} onAnother={another} onRandom={pickRandom} onPlan={toPlan} />
+            ) : showLock ? (
+              <div className="gm-locked">
+                <div className="gm-plane ink">
+                  <p className="h">Locked in for {weekday(showLock.date)} {dayMonth(showLock.date)}</p>
+                  <p className="t">
+                    Both plans are sealed.{' '}
+                    {(() => {
+                      const ci = clearsInfo(showLock.clears_at, isoShift(showLock.date, -1))
+                      const wd = weekday(showLock.date)
+                      return ci.future ? `${wd}’s prices clear around 1 pm ${ci.when}; nobody knows them until then.` : `IEX has published ${wd}’s prices: refresh the data to race them.`
+                    })()}
+                  </p>
+                </div>
+                <div className="gm-figs">
+                  <div className="gm-fig you">
+                    <span className="k">You plan to sell</span>
+                    <span className="v">{mwh2(showLock.plans.you.mwh_discharged)}<small> MWh</small></span>
+                    <span className="c">after buying {mwh2(showLock.plans.you.mwh_charged)} MWh</span>
+                    <span />
+                  </div>
+                  <div className="gm-fig ps">
+                    <span className="k">PeakShift plans to sell</span>
+                    <span className="v">{mwh2(showLock.plans.scenario.mwh_discharged)}<small> MWh</small></span>
+                    <span className="c">after buying {mwh2(showLock.plans.scenario.mwh_charged)} MWh</span>
+                    <span />
+                  </div>
+                </div>
+                <p className="gm-hint">Same call (buy, sell or wait) in <b>{showLock.agree_blocks}</b> of 96 blocks.</p>
+                <p className="gm-note">This browser keeps your plan. Once {weekday(showLock.date)}&rsquo;s prices are in, open the day again and press R: it races PeakShift&rsquo;s on the real prices.</p>
+                <div className="gm-lock-actions">
+                  <button type="button" className="gm-btn" onClick={toPaint}>Edit plan</button>
+                  <button type="button" className="gm-btn" onClick={() => pickChip('last')}>Race {dayMonth(lastDay)}</button>
+                </div>
+              </div>
+            ) : (phase === 'running' || phase === 'opening') && !lock ? (
               <div className="gm-race">
                 <div className="gm-clock">
                   <span className="k">{day ? `${weekday(day.date)} ${dayMonth(day.date)}` : ''} · real prices</span>
@@ -549,7 +704,9 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
                 <ol className="gm-instr">
                   <li>Paint teal cells to buy, coral cells to sell.</li>
                   <li>Each cell runs 15 minutes at full power.</li>
-                  <li>Run plays {dWd}&rsquo;s real prices against PeakShift.</li>
+                  {openDay
+                    ? <li>Lock in seals your plan beside PeakShift&rsquo;s; they race once IEX clears {dWd}.</li>
+                    : <li>Run plays {dWd}&rsquo;s real prices against PeakShift.</li>}
                 </ol>
                 {!failed && (
                   <>
@@ -565,7 +722,7 @@ export function Game(props: { initialDate?: string; onNavigate?: (hash: string) 
                   </>
                 )}
                 <button type="button" className="gm-run" disabled={!ready || busy} onClick={() => void run()} aria-keyshortcuts="R">
-                  {phase === 'settling' ? (slow ? 'Settling…' : 'Sending…') : `Run ${dWd}`}<span className="gm-key">R</span>
+                  {phase === 'settling' ? (slow ? (openDay ? 'Sealing…' : 'Settling…') : 'Sending…') : openDay ? `Lock in ${dWd}` : `Run ${dWd}`}<span className="gm-key">R</span>
                 </button>
                 {nudge && !painted && <p className="gm-note" role="alert">Paint a few cells first, or press D to copy yesterday&rsquo;s best hours.</p>}
                 {runErr && <p className="gm-note err" role="alert">{runErr}</p>}

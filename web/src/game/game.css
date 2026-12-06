@@ -89,6 +89,55 @@
   display: inline-grid; place-items: center; min-width: calc(var(--c) * 0.56); height: calc(var(--c) * 0.56); padding: 0 3px;
   border: 1px solid currentColor; font: 700 var(--t14)/1 var(--gm-display); letter-spacing: 0; text-transform: none;
 }
+/* A day IEX has not cleared: dashed, like everything sealed or not known yet (teal stays "buy"). */
+.gm-chip.open { border-style: dashed; }
+.gm-chip.open[aria-pressed='true'] { border-style: solid; }
+.gm-pickwrap { position: relative; display: flex; }
+.gm-chev { width: calc(var(--c) * 0.24); height: calc(var(--c) * 0.24); fill: none; stroke: currentColor; stroke-width: 1.6; flex: none; }
+.gm-cal { width: calc(var(--c) * 0.42); height: calc(var(--c) * 0.42); fill: none; stroke: currentColor; stroke-width: 1.4; flex: none; }
+.gm-chip .gm-picked { color: inherit; }
+/* A picked date with its year needs the room: the other named days drop their dates meanwhile. */
+.gm-chips:has(.gm-pick[aria-pressed='true']) .gm-chip:not([aria-pressed='true']):not(.open) small { display: none; }
+
+/* ---------- date picker ---------- */
+.gm-picker {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 30;
+  width: calc(var(--c) * 8.6); padding: calc(var(--c) / 3); display: flex; flex-direction: column; gap: 8px;
+  background: var(--gm-paper); border: 2px solid var(--gm-ink); color: var(--gm-ink);
+}
+.gm-pk-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gm-pk-month { font: 700 var(--t14)/1 var(--gm-narrow); letter-spacing: .08em; text-transform: uppercase; }
+.gm-pk-nav {
+  width: calc(var(--c) * 0.8); height: calc(var(--c) * 0.8); display: grid; place-items: center;
+  border: 1.5px solid var(--gm-ink); background: var(--gm-paper); color: var(--gm-ink);
+}
+.gm-pk-nav svg { width: 45%; height: 45%; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.gm-pk-nav:hover:not(:disabled) { background: var(--gm-ink); color: var(--gm-paper); }
+.gm-pk-nav:disabled { color: var(--quiet); border-color: var(--hairline); cursor: not-allowed; }
+.gm-pk-week, .gm-pk-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.gm-pk-week span { text-align: center; font: 600 var(--t14)/1 var(--gm-narrow); letter-spacing: .04em; text-transform: uppercase; color: var(--gm-dim); padding-bottom: 2px; }
+/* Touching cells share one hairline: each draws its right and bottom edge, the grid draws the outer top and left. */
+.gm-pk-grid { border-top: 1px solid var(--gm-rule); border-left: 1px solid var(--gm-rule); }
+.gm-pk-blank, .gm-pk-day { aspect-ratio: 1; border-right: 1px solid var(--gm-rule); border-bottom: 1px solid var(--gm-rule); }
+.gm-pk-day {
+  position: relative; display: grid; place-items: center; background: var(--gm-paper); color: var(--gm-ink);
+  font: 500 var(--t16)/1 var(--gm-display); font-variant-numeric: tabular-nums;
+  transition: background-color .12s var(--ease, ease-out), color .12s var(--ease, ease-out);
+}
+.gm-pk-day:hover:not(.off), .gm-pk-day[aria-pressed='true'] { background: var(--gm-ink); color: var(--gm-paper); }
+.gm-pk-day:focus-visible { outline: 3px solid var(--gm-blue); outline-offset: -3px; z-index: 1; }
+.gm-pk-day.open { font-weight: 700; }
+.gm-pk-day.open::after { content: ''; position: absolute; inset: 4px; border: 1.5px dashed currentColor; pointer-events: none; }
+.gm-pk-day.off { color: var(--quiet); cursor: not-allowed; }
+.gm-pk-day.today { text-decoration: underline 2px; text-underline-offset: 4px; }
+.gm-pk-foot { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--gm-rule); }
+.gm-pk-legend { display: flex; gap: 8px; align-items: flex-start; font: 500 var(--t14)/1.35 var(--gm-sans); color: var(--gm-ink-2); text-wrap: pretty; }
+.gm-pk-legend i { flex: none; width: 16px; height: 16px; margin-top: 1px; border: 1.5px dashed var(--gm-ink); }
+.gm-pk-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.gm-pk-actions .gm-btn { width: 100%; padding: 0 6px; }
+.gm-pk-actions .gm-btn.primary { background: var(--gm-paper); color: var(--gm-ink); border: 1.5px dashed var(--gm-ink); }
+.gm-pk-actions .gm-btn.primary:hover { background: var(--gm-ink); color: var(--gm-paper); border-style: solid; }
+
 .gm-stamp {
   font: 600 var(--t14)/1 var(--gm-display); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap;
   padding: 6px 10px; border: 1.5px dashed var(--gm-dim); color: var(--gm-dim); background: var(--gm-paper);
@@ -199,6 +248,7 @@
 .gm-legend i { display: inline-block; width: calc(var(--c) / 3); height: calc(var(--c) / 2); background: var(--gm-bar); position: relative; }
 .gm-legend i.lg-a { background: var(--gm-ink); }
 .gm-legend i.lg-t { background: none; outline: 1px solid var(--gm-rule); }
+.gm-legend i.lg-open { background: none; outline: 1.5px dashed var(--gm-ink); outline-offset: -1.5px; }
 .gm-legend i.lg-t::after { content: ''; position: absolute; left: 0; right: 0; top: 40%; height: 2px; background: var(--gm-dim); }
 
 /* ---------- tools ---------- */
@@ -322,6 +372,12 @@
 .gm-actions .a-another { grid-area: another; }
 .gm-actions .a-plan { grid-area: plan; }
 
+/* locked: an open day, both plans sealed */
+.gm-locked { display: flex; flex-direction: column; gap: 10px; }
+.gm-fig .v small { font: 500 var(--t14)/1 var(--gm-sans); color: var(--gm-dim); letter-spacing: 0; }
+.gm-lock-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.gm-lock-actions .gm-btn { width: 100%; padding: 0 6px; letter-spacing: .03em; }
+
 /* error */
 .gm-error { grid-row: 3 / 7; grid-column: 1; align-self: start; display: flex; flex-direction: column; gap: 12px; margin-top: var(--c); padding: 16px 18px; border: 2px solid var(--gm-ink); background: var(--gm-paper); font: 600 var(--t20)/1.35 var(--gm-sans); }
 .gm-error-actions { display: flex; gap: 8px; }
@@ -336,6 +392,8 @@
   .gm-presets { gap: 4px; }
   .gm-presets .gm-btn { gap: 5px; padding: 0 6px; letter-spacing: .02em; }
   .gm-chip { padding: 0 8px 0 5px; letter-spacing: .04em; }
+  /* Five day chips at the 14px type floor: unselected named days drop their dates (the open day keeps its own). */
+  .gm-chip:not([aria-pressed='true']):not(.open) small { display: none; }
   .gm-actions .gm-btn { padding: 0 5px; letter-spacing: 0; }
   /* "Battery" is wider than the one-cell label column on an XGA projector, so the strip is labelled with a drawn
      battery instead; the word stays in the DOM for screen readers. */

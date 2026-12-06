@@ -35,6 +35,13 @@ export const shortDay = (iso: string) => `${weekdayShort(iso)} ${dayMonth(iso)}`
 /** Apr 2024 */
 export const monthYear = (iso: string) => { const p = parts(iso); return `${MON[p.m]} ${p.y}` }
 
+/** Today's date in India (the market's clock), YYYY-MM-DD, whatever the viewer's time zone. */
+export const todayIST = (now: Date = new Date()) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
+/** 06:41, India time */
+export const clockIST = (iso: string) =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))
+
 export function isoShift(iso: string, days: number): string {
   const { y, m, d } = parts(iso)
   return new Date(Date.UTC(y, m, d + days)).toISOString().slice(0, 10)

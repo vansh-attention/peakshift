@@ -81,13 +81,50 @@ def forecasts() -> pd.DataFrame:
 
 
 @lru_cache(maxsize=1)
+def live_forecasts() -> pd.DataFrame | None:
+    """Forecasts for the days after the backtest file, from scripts/refresh_live.py, or None."""
+    p = PROCESSED / "forecast_live.parquet"
+    if not p.exists():
+        return None
+    fc = pd.read_parquet(p)
+    fc["date"] = pd.to_datetime(fc["date"])
+    return fc
+
+
+@lru_cache(maxsize=1)
 def _forecast_days() -> dict:
-    """date -> that day's 96 forecast rows sorted by block (only complete days)."""
+    """date -> that day's 96 forecast rows sorted by block (only complete days). The backtest file
+    wins; the live file adds the days after it, including the open day IEX has not cleared."""
     out = {}
     for d, g in forecasts().groupby("date"):
         if len(g) == 96:
             out[pd.Timestamp(d)] = g.sort_values("block").reset_index(drop=True)
+    live = live_forecasts()
+    if live is not None:
+        for d, g in live.groupby("date"):
+            d = pd.Timestamp(d)
+            if d not in out and len(g) == 96:
+                out[d] = g.sort_values("block").reset_index(drop=True)
     return out
+
+
+@lru_cache(maxsize=1)
+def settled_days() -> list:
+    """Game days whose prices have cleared, oldest first."""
+    p = prices().index
+    return sorted(d for d in _forecast_days() if d in p)
+
+
+@lru_cache(maxsize=1)
+def open_days() -> list:
+    """Days with a forecast but no cleared prices yet: planned now, scored once IEX clears them."""
+    p = prices().index
+    return sorted(d for d in _forecast_days() if d not in p)
+
+
+def clears_at(d: pd.Timestamp) -> str:
+    """When IEX publishes day d's prices: about 1 pm IST on the day before (ISO, with offset)."""
+    return f"{iso(d - pd.Timedelta(days=1))}T13:00:00+05:30"
 
 
 def forecast_day(d: pd.Timestamp) -> pd.DataFrame | None:
@@ -151,8 +188,8 @@ DEFAULT_STORY_DAY = "2026-12-02"  # the landing story day
 
 
 def _pick_day(env: str, default: str) -> str:
-    """Env value if it is a date with a full forecast, else the default (else the last forecast day)."""
-    days = _forecast_days()
+    """Env value if it is a cleared date with a full forecast, else the default (else the last such day)."""
+    days = settled_days()
     raw = os.environ.get(env, "").strip()
     if raw:
         try:
@@ -165,7 +202,7 @@ def _pick_day(env: str, default: str) -> str:
             pass
     if pd.Timestamp(default) in days:
         return default
-    return iso(max(days)) if days else default
+    return iso(days[-1]) if days else default
 
 
 DEMO_DAY = _pick_day("PEAKSHIFT_DEMO_DAY", DEFAULT_DEMO_DAY)
@@ -221,17 +258,21 @@ def _parse_day(date: str) -> pd.Timestamp:
     return d.normalize()
 
 
-def _game_day(d: pd.Timestamp) -> tuple[np.ndarray, pd.DataFrame]:
-    """Actual prices and forecast rows for a game date, or a 404 that names the valid range."""
-    if d not in prices().index:
-        raise HTTPException(404, f"No price data for {iso(d)}")
+def _game_range() -> dict:
+    s = settled_days()
+    return {"start": iso(s[0]), "end": iso(s[-1]), "open": [iso(d) for d in open_days()]}
+
+
+def _game_day(d: pd.Timestamp) -> tuple[np.ndarray | None, pd.DataFrame]:
+    """Actual prices (None for a day IEX has not cleared yet) and forecast rows for a game date,
+    or a 404 that names the days that can be played."""
     fd = forecast_day(d)
     if fd is None:
-        days = _forecast_days()
-        raise HTTPException(
-            404, f"No forecast for {iso(d)}: game days run {iso(min(days))} to {iso(max(days))}"
-        )
-    return prices().loc[d].to_numpy(), fd
+        r = _game_range()
+        extra = f"; {', '.join(r['open'])} can be planned before IEX clears it" if r["open"] else ""
+        what = "No forecast" if d in prices().index else "No price data"
+        raise HTTPException(404, f"{what} for {iso(d)}: game days run {r['start']} to {r['end']}{extra}")
+    return (prices().loc[d].to_numpy() if d in prices().index else None), fd
 
 
 def _battery(power: float, energy: float, rte: float, cycles: float, wear: float) -> Battery:
@@ -245,7 +286,8 @@ def meta():
     p = prices()
     return clean({
         "forecast_start": fc["date"].min().date().isoformat(),
-        "forecast_end": fc["date"].max().date().isoformat(),
+        "forecast_end": iso(settled_days()[-1]),  # backtest file, plus cleared days refresh_live.py added
+        "open_days": [iso(d) for d in open_days()],
         "data_start": p.index.min().date().isoformat(),
         "data_end": p.index.max().date().isoformat(),
         "n_days": int(len(p)),
@@ -429,17 +471,21 @@ def game(
     cycles: float = Query(1.0, gt=0, le=3),
     wear: float = Query(500.0, ge=0, le=5000),
 ):
-    """Everything needed to paint a day, and deliberately NOT the day's actual prices."""
+    """Everything needed to paint a day, and deliberately NOT the day's actual prices.
+
+    A day IEX has not cleared yet (settled: false) is painted the same way, then sealed with
+    /api/lock; it can be raced with /api/simulate once its prices are in."""
     d = _parse_day(date)
-    _, fd = _game_day(d)
+    actual, fd = _game_day(d)
     bat = _battery(power, energy, rte, cycles, wear)
     yesterday = fd["naive1"].to_numpy()  # actual prices of d-1, PeakShift's information horizon
-    cap = caps().get(d, np.nan)
+    cap = caps().get(d, caps().iloc[-1] if actual is None else np.nan)  # an open day keeps the last cap
     n_buy, n_sell = full_power_blocks(bat)
-    days = _forecast_days()
     return clean({
         "date": iso(d),
         "weekday": d.day_name(),
+        "settled": actual is not None,
+        "clears_at": None if actual is not None else clears_at(d),
         "yesterday_date": iso(d - pd.Timedelta(days=1)),
         "time": [block_time(b) for b in range(96)],
         "yesterday": yesterday,
@@ -451,7 +497,7 @@ def game(
             "copy_yesterday": preset_copy_yesterday(yesterday, bat),
             "noon_rule": preset_noon_rule(),
         },
-        "range": {"start": iso(min(days)), "end": iso(max(days))},
+        "range": _game_range(),
         "longrun": game_longrun() if bat == Battery() else None,
     })
 
@@ -481,6 +527,10 @@ def simulate(body: SimulateIn):
     """Score a painted day against PeakShift's scenario plan, hindsight and the fixed rule."""
     d = pd.Timestamp(body.date)
     actual, fd = _game_day(d)
+    if actual is None:
+        raise HTTPException(
+            409, f"IEX has not cleared {iso(d)} yet: lock the plan in now and race it once the prices are in"
+        )
     bat = _battery(body.power, body.energy, body.rte, body.cycles, body.wear)
 
     sim = simulate_intent(body.intent, bat)
@@ -521,6 +571,53 @@ def simulate(body: SimulateIn):
         "yesterday": fd["naive1"].to_numpy(),
         "plans": plans,
         "result": {"vs_scenario_rs": vs, "outcome": outcome, "tie_band_rs": band},
+    })
+
+
+def _calls(charge: np.ndarray, discharge: np.ndarray) -> np.ndarray:
+    """Per block: 1 sell, -1 buy, 0 idle."""
+    net = np.asarray(discharge, dtype=float) - np.asarray(charge, dtype=float)
+    return np.where(net > 1e-6, 1, np.where(net < -1e-6, -1, 0))
+
+
+@app.post("/api/lock")
+def lock(body: SimulateIn):
+    """Seal a painted plan for a day IEX has not cleared yet, beside PeakShift's plan for it.
+
+    Nothing is scored, because nobody knows the day's prices yet, PeakShift included. Once the
+    prices are in (scripts/refresh_live.py), /api/simulate races the same painted plan."""
+    d = pd.Timestamp(body.date)
+    actual, fd = _game_day(d)
+    if actual is not None:
+        raise HTTPException(409, f"{iso(d)} has already cleared: run it to race on the real prices")
+    bat = _battery(body.power, body.energy, body.rte, body.cycles, body.wear)
+    sim = simulate_intent(body.intent, bat)
+    ps = scenario_schedule(fd, bat)
+    yc, yd = sim["charge_mw"].to_numpy(), sim["discharge_mw"].to_numpy()
+    pc, pdis = ps["charge_mw"].to_numpy(), ps["discharge_mw"].to_numpy()
+    clipped = sim["clipped"].tolist()
+    return clean({
+        "date": iso(d),
+        "weekday": d.day_name(),
+        "settled": False,
+        "clears_at": clears_at(d),
+        "battery": asdict(bat),
+        "time": [block_time(b) for b in range(96)],
+        "yesterday": fd["naive1"].to_numpy(),
+        "forecast": {k: fd[k].to_numpy() for k in ("p10", "p50", "p90")},
+        "plans": {
+            "you": {
+                "intent": sim["intent"].to_numpy(), "charge": yc, "discharge": yd,
+                "soc": sim["soc_mwh"].to_numpy(), "clipped": clipped,
+                "leftover_mwh": leftover_mwh(sim, bat), "n_clipped": sum(1 for c in clipped if c),
+                "mwh_charged": float(yc.sum() * DT), "mwh_discharged": float(yd.sum() * DT),
+            },
+            "scenario": {
+                "charge": pc, "discharge": pdis, "soc": soc_path(pc, pdis, bat),
+                "mwh_charged": float(pc.sum() * DT), "mwh_discharged": float(pdis.sum() * DT),
+            },
+        },
+        "agree_blocks": int((_calls(yc, yd) == _calls(pc, pdis)).sum()),
     })
 
 

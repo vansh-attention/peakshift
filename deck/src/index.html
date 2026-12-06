@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PeakShift · IIM Mumbai Buildathon</title>
+<link rel="stylesheet" href="deck.css">
+<style>
+/* deck-only layout (the shared look lives in deck.css) */
+.cover .claim { position: absolute; left: 120px; top: 214px; font-weight: 300; font-size: 104px; line-height: 1.02; letter-spacing: -0.035em; }
+.cover .claim span { display: block; }
+.cover .claim .hl { color: var(--on-black-3); }
+.cover .lead { position: absolute; left: 120px; top: 580px; width: 900px; }
+.cover .exhibit { position: absolute; left: 1210px; top: 236px; width: 590px; height: 500px; display: flex; flex-direction: column; }
+.cover .exhibit .label { margin-bottom: 22px; }
+.cover .exhibit [data-chart] { flex: 1; }
+.cover .event { position: absolute; right: 120px; top: 30px; display: flex; align-items: center; gap: 28px; }
+.cover .event-rule { width: 1px; height: 56px; background: var(--hair-dark); }
+.cover .event img { height: 88px; width: auto; display: block; }
+.cover .team { position: absolute; left: 120px; right: 120px; bottom: 64px; border-top: 1px solid var(--hair-dark); padding-top: 28px; display: grid; grid-template-columns: 210px repeat(4, 1fr); align-items: baseline; }
+.cover .team p { font-size: 34px; font-weight: 400; letter-spacing: -0.01em; }
+
+.exhibit-col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.exhibit-col > [data-chart] { flex: 1; }
+.body.col { flex-direction: column; gap: 44px; }
+.method-low { display: flex; gap: 72px; align-items: stretch; height: 210px; }
+.method-low .exhibit-col .label { margin-bottom: 14px; }
+.demo .row .v { font-size: 30px; }
+.url { font: 400 30px/1.2 var(--mono); color: var(--teal); letter-spacing: -0.01em; margin-top: 8px; }
+.fig-pair { font-weight: 300; font-size: 84px; letter-spacing: -0.04em; line-height: 1; }
+.fig-pair .quiet-t { font-size: .6em; }
+.close .rows { margin-top: 0; }
+.stats .stat .fig { font-size: 108px; }
+.biz-for { font-size: 28px; font-weight: 350; color: var(--ink-2); margin-top: 36px; }
+.mae .track { background: var(--sunk); }
+.demo .row { grid-template-columns: 150px 1fr; }
+.close .rows { flex: none; } .close .row { padding: 20px 0; }
+.close-chart { display: flex; flex-direction: column; height: 200px; }
+.close-chart .label { margin-bottom: 12px; }
+.close-chart [data-chart] { flex: 1; }
+.feat { font-size: 26px; line-height: 1.4; font-weight: 350; color: var(--ink-2); margin-top: 22px; max-width: 1040px; padding-top: 22px; border-top: 1px solid var(--hair-soft); }
+</style>
+</head>
+<body>
+<div class="deck" data-brand="Peak|Shift">
+
+<!-- 1 · COVER -->
+<section class="slide black cover" data-chrome="none">
+  <div class="topbar"><div class="lockup a-fade" style="--i:0"><span class="mark"></span><span><b>Peak</b><i>Shift</i></span></div></div>
+  <div class="event a-fade" style="--i:1"><p class="eyebrow">Buildathon · 6 Dec 2026</p><span class="event-rule"></span><img src="img/iim-mumbai-white.png" alt="IIM Mumbai"></div>
+  <h1 class="claim">
+    <span class="a-rise" style="--i:1">Buy the noon.</span>
+    <span class="a-rise" style="--i:2">Sell the evening.</span>
+    <span class="a-rise hl" style="--i:3">Decide a day early.</span>
+  </h1>
+  <p class="lead a-rise" style="--i:5">PeakShift plans when a grid battery should charge and discharge on India’s power exchange: a day ahead, in 96 fifteen-minute blocks, scored at the prices that actually cleared.</p>
+  <div class="exhibit">
+    <p class="label a-fade" style="--i:4">One real day · IEX · 2 Dec 2026 · ₹/MWh</p>
+    <div data-chart="day" data-plan data-cap="10000" data-max="11000" data-caplabel="₹10,000 CAP" style="--d0:700ms"></div>
+    <div class="legend a-fade" style="--i:9"><span><i class="buy"></i>Buy</span><span><i class="sell"></i>Sell</span><span><i class="cap"></i>Price cap</span></div>
+  </div>
+  <div class="team">
+    <p class="label a-fade" style="--i:6">Team</p>
+    <p class="a-rise" style="--i:7">Vansh Khosla</p>
+    <p class="a-rise" style="--i:8">Ruhaan Rana</p>
+    <p class="a-rise" style="--i:9">Maruti Anand</p>
+    <p class="a-rise" style="--i:10">Vaibhav Gupta</p>
+  </div>
+  <aside class="notes">Open on the claim. PeakShift decides, a day ahead, when a grid battery buys and sells on IEX’s day-ahead market. The chart is one real day, 2 December 2026: cheap solar noon, evenings at the ₹10,000 cap, and the plan PeakShift made the day before (teal buy, coral sell). Team: Vansh Khosla, Ruhaan Rana, Maruti Anand, Vaibhav Gupta. Then switch to the live site.</aside>
+</section>
+
+<!-- 2 · MARKET -->
+<section class="slide" data-section="The market" data-source="IEX day-ahead market, 15-minute blocks · 2 Dec 2026 · share at cap: Apr 2022 – Dec 2026">
+  <div class="frame">
+    <p class="eyebrow a-rise" style="--i:0">IEX day-ahead · 96 prices a day</p>
+    <h2 class="title a-rise" style="--i:1">Solar made noon cheap. Evenings still clear at the cap.</h2>
+    <div class="body">
+      <div class="exhibit-col brk a-snap" style="--i:2">
+        <div data-chart="day" data-cap="10000" data-max="11000" data-markcap data-caplabel="₹10,000 PRICE CAP" data-mark="52" data-marky="52" data-markside="left" data-marklabel="LOWEST<br>₹1,600 · 13:00"></div>
+      </div>
+      <div class="side tight">
+        <div class="kv a-rise" style="--i:3"><p class="fig"><span data-count="14.8" data-dec="1">14.8</span><small>%</small></p><p>of all 15-minute blocks since April 2022 cleared at the price cap.</p></div>
+        <div class="kv a-rise" style="--i:4"><p class="fig"><span data-count="6.2" data-dec="1">6.2</span><small>×</small></p><p>from the cheapest block to the dearest on 2 Dec: ₹1,600 to ₹10,000.</p></div>
+        <div class="kv a-rise" style="--i:5"><p class="fig">22<small>/ 96</small></p><p>blocks that day sat at the cap, in the morning and the evening.</p></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">The market is IEX’s day-ahead auction: 96 fifteen-minute prices a day, all bid the day before. Solar has made noon cheap (₹1,600 at 13:00 on 2 Dec) while mornings and evenings still clear at the ₹10,000 cap (22 of 96 blocks that day). Since April 2022, 14.8% of all blocks cleared at the cap. A battery earns that spread, if it picks the right blocks a day early.</aside>
+</section>
+
+<!-- 3 · HOW IT WORKS -->
+<section class="slide" data-section="How it works" data-source="Battery: 1 MW / 2 MWh · 88% round trip · 1 cycle a day · ₹500/MWh wear">
+  <div class="frame">
+    <p class="eyebrow a-rise" style="--i:0">Forecast → plan → bid → settle</p>
+    <h2 class="title a-rise" style="--i:1">PeakShift bids the day before and is scored on the prices that actually clear.</h2>
+    <div class="body col">
+      <div class="track4">
+        <span class="runner" style="--to:calc(75% + 10px)"></span>
+        <div class="step a-rise" style="--i:2"><p class="no">01</p><h3>Forecast</h3><p>P10, P50 and P90 for all 96 blocks, from data up to the day before.</p></div>
+        <div class="step a-rise" style="--i:3"><p class="no">02</p><h3>Plan</h3><p>A linear program picks the charge and sell blocks across all three scenarios.</p></div>
+        <div class="step a-rise" style="--i:4"><p class="no">03</p><h3>Bid</h3><p>The schedule goes in before IEX clears the next day.</p></div>
+        <div class="step a-rise" style="--i:5"><p class="no">04</p><h3>Settle</h3><p>Scored at the real clearing prices, never at the forecast.</p></div>
+      </div>
+      <div class="method-low">
+        <div class="exhibit-col a-fade" style="--i:6">
+          <p class="label">2 Dec 2026 · the plan made on 1 Dec</p>
+          <div data-chart="day" data-plan data-max="10000" style="--d0:900ms"></div>
+        </div>
+        <div class="side kv a-rise" style="--i:7"><p class="fig">₹<span data-count="12562" data-delay="900">12,562</span></p><p>kept of the ₹12,572 that perfect hindsight could have made that day.</p></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Four steps. LightGBM quantile models forecast P10, P50 and P90 for each of tomorrow’s 96 blocks, using only data up to the day before. A linear program plans charge and discharge across those scenarios for a 1 MW / 2 MWh battery (88% round trip, one cycle a day, ₹500/MWh wear). The schedule is what you would bid. Then it is settled at the prices that actually cleared. On 2 Dec the plan bought 11:45–13:30 and sold 17:45–19:30, keeping ₹12,562 of a possible ₹12,572.</aside>
+</section>
+
+<!-- 4 · PROOF -->
+<section class="slide" data-section="The proof" data-source="977 out-of-sample days, 1 Apr 2024 – 3 Dec 2026 · 1 MW / 2 MWh · 95% CI by bootstrap">
+  <div class="frame">
+    <p class="eyebrow a-rise" style="--i:0">Share of perfect-hindsight profit · 977 unseen days</p>
+    <h2 class="title a-rise" style="--i:1">Planned a day early, PeakShift keeps 97.7% of what perfect hindsight earns.</h2>
+    <div class="body">
+      <div class="ladder">
+        <div class="rung ref a-rise" style="--i:2"><p class="name">Perfect hindsight<small>knows tomorrow’s prices</small></p><div class="track"><span class="fill" style="width:100%"></span></div><p class="val">100%</p></div>
+        <div class="rung lead-r a-rise" style="--i:3"><p class="name">PeakShift<small>scenario plan, P10/P50/P90 → LP</small></p><div class="track"><span class="fill" style="width:97.7%"></span><span class="ci" style="left:97.3%;width:0.7%"></span></div><p class="val"><span data-count="97.7" data-dec="1">97.7</span>%</p></div>
+        <div class="rung a-rise" style="--i:4"><p class="name">Median forecast<small>P50 only → LP</small></p><div class="track"><span class="fill" style="width:96.6%"></span></div><p class="val">96.6%</p></div>
+        <div class="rung a-rise" style="--i:5"><p class="name">Yesterday’s prices<small>same block yesterday → LP</small></p><div class="track"><span class="fill" style="width:95.3%"></span></div><p class="val">95.3%</p></div>
+        <div class="rung base-r a-rise" style="--i:6"><p class="name">Fixed rule<small>charge at noon, sell in the evening</small></p><div class="track"><span class="fill" style="width:65.8%"></span></div><p class="val">65.8%</p></div>
+      </div>
+      <div class="side">
+        <div class="kv a-rise" style="--i:7"><p class="fig">+₹<span data-count="3428">3,428</span></p><p>a day over the fixed rule, and better on 98.8% of days.</p></div>
+        <div class="kv a-rise" style="--i:8"><p class="fig">97.3<span class="quiet-t">–</span>98.0<small>%</small></p><p>95% interval for PeakShift’s share: tight, because it holds across seasons.</p></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">The proof: 977 days the models never trained on, April 2024 to 3 Dec 2026. Planned a day ahead, PeakShift’s scenario plan keeps 97.7% of perfect-hindsight profit (95% CI 97.3–98.0). The median-only forecast keeps 96.6%, yesterday’s prices 95.3%, and the fixed noon-to-evening rule 65.8%. Against the fixed rule that is +₹3,428 a day [3,087–3,774], better on 98.8% of days.</aside>
+</section>
+
+<!-- 5 · WHO PAYS -->
+<section class="slide" data-section="Who pays" data-source="Capex ₹0.75 Cr/MWh · 11% discount rate · 12-year life · ₹40 lakh/MW-yr merchant revenue">
+  <div class="frame">
+    <p class="eyebrow a-rise" style="--i:0">1 MW / 2 MWh project economics</p>
+    <h2 class="title a-rise" style="--i:1">On PeakShift’s plan a merchant battery returns 19.4%. On the fixed rule, 8.7%.</h2>
+    <div class="body col">
+      <div class="stats">
+        <div class="stat plane a-plane" style="--i:2"><p class="fig"><span data-count="19.4" data-dec="1">19.4</span>%</p><p class="what">Merchant IRR, trading on PeakShift’s plan</p><p class="base">8.7% on the fixed rule</p></div>
+        <div class="stat a-rise" style="--i:3"><p class="fig">₹<span data-count="59.6" data-dec="1">59.6</span><small>lakh</small></p><p class="what">Project NPV at an 11% discount rate</p><p class="base">−₹14.9 lakh on the fixed rule</p></div>
+        <div class="stat a-rise" style="--i:4"><p class="fig">₹1.01<small>Cr/MWh</small></p><p class="what">Break-even capex for a merchant battery</p><p class="base">₹0.79 Cr/MWh on a tender contract</p></div>
+      </div>
+      <p class="biz-for a-rise" style="--i:5">Half contracted, the same battery returns <b>15.8%</b>; a pure tender <b>12.3%</b>. Every input is adjustable live in the console.</p>
+    </div>
+  </div>
+  <aside class="notes">Who pays: at ₹0.75 Cr/MWh capex and an 11% discount rate, a merchant battery trading on PeakShift’s plan returns 19.4% IRR (NPV +₹59.6 lakh). On the fixed rule the same battery returns 8.7% (NPV −₹14.9 lakh). Hybrid (50% contracted) is 15.8%, a pure tender 12.3%. Merchant breaks even up to ₹1.01 Cr/MWh capex, a tender only up to ₹0.79. Revenue assumption ₹40 lakh/MW-year, from the backtest’s ₹39.6. Every input is adjustable in the console’s Invest screen.</aside>
+</section>
+
+<!-- 6 · DEMO -->
+<section class="slide demo" data-section="Live demo" data-source="Copier figure: 977 out-of-sample days · peakshift-eta.vercel.app">
+  <div class="frame">
+    <p class="eyebrow a-rise" style="--i:0">Beat the algorithm</p>
+    <h2 class="title a-rise" style="--i:1">Plan tomorrow yourself, before IEX clears it, and race PeakShift.</h2>
+    <div class="body">
+      <div class="rows">
+        <div class="row a-rise" style="--i:2"><p class="k">Pick</p><p class="v">Any of 980 cleared days, or tomorrow from the calendar.</p></div>
+        <div class="row a-rise" style="--i:3"><p class="k">Draw</p><p class="v">Paint the 96 cells: <span class="teal-t">teal to buy</span>, <span class="coral-t">coral to sell</span>.</p></div>
+        <div class="row a-rise" style="--i:4"><p class="k">Race</p><p class="v">Cleared days race at once against PeakShift and hindsight.</p></div>
+        <div class="row a-rise" style="--i:5"><p class="k">Lock</p><p class="v">Tomorrow locks now, then races once IEX clears it.</p></div>
+      </div>
+      <div class="side">
+        <div class="kv a-rise" style="--i:6"><p class="fig"><span data-count="93.6" data-dec="1">93.6</span><small>%</small></p><p>for copying yesterday’s best hours, the strongest simple human plan. PeakShift keeps 97.7%.</p></div>
+        <div class="a-rise" style="--i:7"><p class="label">Try it</p><p class="url">peakshift-eta.vercel.app</p></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">The game turns the proof into something judges can feel. Pick a cleared day or tomorrow, paint buy and sell cells, and race PeakShift and perfect hindsight on the real prices. Tomorrow’s plan locks now and races after IEX clears around 1 pm. Over 977 days, copying yesterday’s best hours keeps 93.6%; PeakShift keeps 97.7%. Live at peakshift-eta.vercel.app.</aside>
+</section>
+
+<!-- 7 · CLOSE -->
+<section class="slide black close" data-section="Close" data-source="peakshift-eta.vercel.app">
+  <div class="frame">
+    <p class="eyebrow a-rise" style="--i:0">What’s built · what’s next</p>
+    <h2 class="title a-rise" style="--i:1">Built, tested on 977 unseen days, and live today.</h2>
+    <div class="body col">
+      <div class="rows">
+        <div class="row a-rise" style="--i:2"><p class="k">Built</p><p class="v">Forecast, optimiser and settlement on 1,711 days of IEX prices; a public site and game.</p></div>
+        <div class="row a-rise" style="--i:3"><p class="k">Proven</p><p class="v"><b>97.7%</b> of hindsight profit, planned a day early; <b>19.4%</b> merchant IRR at ₹0.75 Cr/MWh.</p></div>
+        <div class="row a-rise" style="--i:4"><p class="k">Next</p><p class="v">Real-time market and ancillary services; a pilot with a battery developer.</p></div>
+        <div class="row a-rise" style="--i:5"><p class="k">Team</p><p class="v">Vansh Khosla · Ruhaan Rana · Maruti Anand · Vaibhav Gupta</p></div>
+      </div>
+      <div class="close-chart a-fade" style="--i:6">
+        <p class="label">2 Dec 2026 · the plan, made a day early</p>
+        <div data-chart="day" data-plan data-max="10000" style="--d0:900ms"></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Close. Built: forecast, optimiser and settlement on 1,711 days of IEX prices, a public site and the game. Proven: 97.7% of hindsight profit planned a day early, and a 19.4% merchant IRR at ₹0.75 Cr/MWh. Next: the real-time market and ancillary services, and a pilot with a battery developer. Thank you.</aside>
+</section>
+
+<!-- 8 · APPENDIX: FORECAST -->
+<section class="slide" data-section="Appendix · Forecast" data-source="Out-of-sample, Apr 2024 – Dec 2026 · conformal widening from the last 60 days">
+  <div class="frame">
+    <p class="eyebrow a-rise" style="--i:0">Mean absolute error, ₹/MWh · lower is better</p>
+    <h2 class="title a-rise" style="--i:1">The forecast beats yesterday’s prices by 17%, and its 80% band now holds 80%.</h2>
+    <div class="body">
+      <div class="ladder mae">
+        <div class="rung lead-r a-rise" style="--i:2"><p class="name">LightGBM<small>quantile models, P50</small></p><div class="track"><span class="fill" style="width:49.5%"></span></div><p class="val">₹544</p></div>
+        <div class="rung a-rise" style="--i:3"><p class="name">Yesterday<small>same block, the day before</small></p><div class="track"><span class="fill" style="width:59.6%"></span></div><p class="val">₹656</p></div>
+        <div class="rung base-r a-rise" style="--i:4"><p class="name">Last week<small>same block, 7 days before</small></p><div class="track"><span class="fill" style="width:95.9%"></span></div><p class="val">₹1,055</p></div>
+        <p class="feat a-rise" style="--i:5">Features: the same block 1, 2 and 7 days earlier, its 7-day mean, and the day’s price cap. Trained only on days before the one it forecasts.</p>
+      </div>
+      <div class="side">
+        <div class="kv a-rise" style="--i:5"><p class="fig fig-pair"><span class="quiet-t">66.5% →</span> 80.1%</p><p>of real prices inside the 80% band, before and after conformal calibration.</p></div>
+        <div class="kv a-rise" style="--i:6"><p class="fig">1,711</p><p>days of IEX prices, 1 Apr 2022 – 6 Dec 2026. Each forecast uses only the past.</p></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">If asked about the model: LightGBM quantile regression on lagged prices (yesterday, two days, a week), block means and the cap. P50 error is ₹544/MWh against ₹656 for yesterday’s prices and ₹1,055 for last week’s: 17% better than the best naive forecast. The raw 80% band covered only 66.5% of real prices; conformal widening from the last 60 out-of-sample days brings it to 80.1%.</aside>
+</section>
+
+<!-- 9 · APPENDIX: LIMITS -->
+<section class="slide" data-section="Appendix · Limits" data-source="All finance inputs are adjustable in the console (Invest screen)">
+  <div class="frame">
+    <p class="eyebrow a-rise" style="--i:0">What the numbers do and don’t say</p>
+    <h2 class="title a-rise" style="--i:1">Most of the value is in the timing, and we say so.</h2>
+    <div class="body">
+      <div class="rows">
+        <div class="row a-rise" style="--i:2"><p class="k">Timing</p><p class="v">Yesterday’s prices plus the optimiser already keep 95.3%. LightGBM adds about 1.3 points, scenarios 1.1 more.</p></div>
+        <div class="row a-rise" style="--i:3"><p class="k">Price-taker</p><p class="v">A 1 MW battery is assumed not to move the IEX clearing price.</p></div>
+        <div class="row a-rise" style="--i:4"><p class="k">Markets</p><p class="v">Day-ahead only: no real-time market or ancillary services yet.</p></div>
+        <div class="row a-rise" style="--i:5"><p class="k">Ageing</p><p class="v">Wear is a ₹500 cost per MWh discharged, not a degradation model.</p></div>
+        <div class="row a-rise" style="--i:6"><p class="k">Assumptions</p><p class="v">Capex ₹0.75 Cr/MWh, 11% discount rate, ₹40 lakh/MW-year merchant revenue.</p></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Honest limits. Most of the value comes from the optimiser’s timing: yesterday’s prices plus the LP already keep 95.3%; LightGBM adds about 1.3 points and the scenario plan another 1.1. We assume a price-taker, model only the day-ahead market, and treat ageing as a ₹500/MWh wear cost. The finance inputs are assumptions, all adjustable live.</aside>
+</section>
+
+</div>
+<script src="data.js"></script>
+<script src="deck.js"></script>
+</body>
+</html>

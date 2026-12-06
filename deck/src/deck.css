@@ -1,0 +1,206 @@
+/* slide-design-2: the clean-room data editorial, for 1920x1080 slides.
+   Two fields (near-black for open/close, clean ground for content), Geist light display,
+   Geist Mono labels, hairlines and corner brackets, no rounding, no shadows.
+   Colour is data: teal = buy/charge, coral = sell + the cap, deep-teal plane = the headline figure,
+   ochre = a baseline series. Everything else is ink and grey. */
+
+@font-face { font-family: 'Geist'; src: url(fonts/geist-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'Geist Mono'; src: url(fonts/geist-mono-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
+
+:root {
+  --ground: #fcfcfc; --sunk: #f4f4f4; --wash: #e9e9e9;
+  --ink: #1a1a1a; --ink-2: #333; --muted: #5e5e5e; --quiet: #858585;
+  --hair: #b0b0b0; --hair-soft: #dbdbdb;
+  --black: #0a0a0a; --on-black: #fafafa; --on-black-2: #c4c4c4; --on-black-3: #8c8c8c; --hair-dark: #2e2e2e;
+  --abyss: #001f24; --deep-teal: #00525f; --teal: #267c86; --mist: #96c1c5; --mist-2: #dceaeb;
+  --coral: #e76e50; --coral-ink: #b4472b; --ochre: #8a6d1f;
+  --hatch: repeating-linear-gradient(135deg, var(--teal) 0 6px, var(--mist) 6px 9px);
+  --sans: 'Geist', system-ui, sans-serif; --mono: 'Geist Mono', ui-monospace, monospace;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --pad-x: 120px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #000; overflow: hidden; }
+body { font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; font-feature-settings: 'tnum' 1; }
+
+/* ---------- stage: a 1920x1080 canvas scaled to the window ---------- */
+.deck { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 50% 50%; }
+.slide { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--ground);
+  opacity: 0; visibility: hidden; transition: opacity .45s var(--ease), visibility 0s linear .45s; }
+.slide.active { opacity: 1; visibility: visible; transition: opacity .45s var(--ease), visibility 0s; z-index: 1; }
+.slide.black { background: var(--black); color: var(--on-black); }
+aside.notes { display: none; }
+
+/* ---------- chrome (built by deck.js from data-section / data-source) ---------- */
+.topbar { position: absolute; left: var(--pad-x); right: var(--pad-x); top: 52px; height: 44px; display: flex; align-items: center; justify-content: space-between; }
+.lockup { display: flex; align-items: center; gap: 16px; font-size: 30px; letter-spacing: -0.02em; }
+.lockup b { font-weight: 500; } .lockup i { font-style: normal; font-weight: 300; }
+.mark { position: relative; width: 40px; height: 40px; flex: none; }
+.mark::before, .mark::after { content: ''; position: absolute; width: 18px; height: 18px; }
+.mark::before { left: 0; bottom: 0; background: var(--hatch); }
+.mark::after { right: 0; top: 0; background: var(--coral); }
+.section { font: 400 22px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.black .section { color: var(--on-black-3); }
+.foot { position: absolute; left: var(--pad-x); right: var(--pad-x); bottom: 44px; height: 48px; border-top: 1px solid var(--hair); display: flex; align-items: flex-end; justify-content: space-between; gap: 48px; }
+.black .foot { border-top-color: var(--hair-dark); }
+.source { font: 400 22px/1 var(--mono); color: var(--muted); letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.black .source { color: var(--on-black-3); }
+.pager { display: flex; align-items: center; gap: 18px; font: 400 22px/1 var(--mono); color: var(--muted); flex: none; }
+.black .pager { color: var(--on-black-3); }
+.rail { width: 120px; height: 3px; background: var(--hair-soft); position: relative; }
+.black .rail { background: var(--hair-dark); }
+.rail > span { position: absolute; inset: 0 auto 0 0; background: var(--teal); }
+
+/* ---------- type ---------- */
+.eyebrow { font: 400 22px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.black .eyebrow { color: var(--on-black-3); }
+.title { font-weight: 300; font-size: 72px; line-height: 1.06; letter-spacing: -0.025em; max-width: 1560px; text-wrap: balance; }
+.lead { font-weight: 300; font-size: 32px; line-height: 1.4; color: var(--ink-2); max-width: 60ch; text-wrap: pretty; }
+.black .lead { color: var(--on-black-2); }
+.mono { font-family: var(--mono); }
+.label { font: 400 22px/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.black .label { color: var(--on-black-3); }
+.coral-t { color: var(--coral-ink); } .teal-t { color: var(--teal); } .quiet-t { color: var(--quiet); }
+
+/* content frame for light slides: eyebrow at y 168, title under it */
+.frame { position: absolute; left: var(--pad-x); right: var(--pad-x); top: 168px; bottom: 132px; display: flex; flex-direction: column; }
+.frame > .title { margin-top: 20px; }
+.body { flex: 1; min-height: 0; margin-top: 56px; display: flex; gap: 72px; }
+
+/* corner brackets around an exhibit */
+.brk { position: relative; }
+.brk::before { content: ''; position: absolute; inset: -18px; pointer-events: none; --c: var(--ink); --a: 26px; --w: 1.5px;
+  background:
+    linear-gradient(var(--c), var(--c)) left top / var(--a) var(--w) no-repeat, linear-gradient(var(--c), var(--c)) left top / var(--w) var(--a) no-repeat,
+    linear-gradient(var(--c), var(--c)) right top / var(--a) var(--w) no-repeat, linear-gradient(var(--c), var(--c)) right top / var(--w) var(--a) no-repeat,
+    linear-gradient(var(--c), var(--c)) left bottom / var(--a) var(--w) no-repeat, linear-gradient(var(--c), var(--c)) left bottom / var(--w) var(--a) no-repeat,
+    linear-gradient(var(--c), var(--c)) right bottom / var(--a) var(--w) no-repeat, linear-gradient(var(--c), var(--c)) right bottom / var(--w) var(--a) no-repeat; }
+.black .brk::before { --c: var(--on-black-3); }
+
+/* ---------- day chart: 96 price bars, plan cells, the cap (rendered by deck.js) ---------- */
+.daychart { position: relative; display: flex; flex-direction: column; }
+.dc-plot { position: relative; flex: 1; display: flex; align-items: flex-end; gap: 3px; }
+.dc-bar { flex: 1; background: var(--hair); transform-origin: 50% 100%; }
+.black .dc-bar { background: #3b3b3b; }
+.dc-bar.buy { background: var(--hatch); }
+.dc-bar.sell { background: var(--coral); }
+.dc-bar.cap { background: var(--quiet); }
+.black .dc-bar.cap { background: #6a6a6a; }
+.dc-cap { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--coral); }
+.dc-cap span { position: absolute; right: 0; bottom: 8px; font: 400 20px/1 var(--mono); color: var(--coral-ink); letter-spacing: .04em; }
+.black .dc-cap span { color: var(--coral); }
+.dc-axis { display: flex; justify-content: space-between; margin-top: 12px; font: 400 20px/1 var(--mono); color: var(--muted); border-top: 1px solid var(--hair); padding-top: 10px; }
+.black .dc-axis { color: var(--on-black-3); border-top-color: var(--hair-dark); }
+.dc-note { position: absolute; font: 400 20px/1.25 var(--mono); color: var(--muted); white-space: nowrap; }
+.black .dc-note { color: var(--on-black-2); }
+.dc-note::before { content: ''; position: absolute; left: 0; width: 1px; background: currentColor; opacity: .6; }
+.dc-mark { position: absolute; width: 0; border-left: 1.5px solid var(--ink); }
+.dc-mark span { position: absolute; bottom: 100%; left: -1px; padding: 0 0 8px; font: 400 20px/1.3 var(--mono); color: var(--ink-2); white-space: nowrap; letter-spacing: .03em; }
+.dc-mark.left span { left: auto; right: -1px; text-align: right; }
+.black .dc-mark { border-left-color: var(--on-black-2); } .black .dc-mark span { color: var(--on-black-2); }
+
+/* 96-cell day grid (24 hours x 4 quarters) */
+.cells { display: grid; grid-template-columns: repeat(24, 1fr); grid-auto-rows: 1fr; gap: 4px; }
+.cell { background: var(--wash); aspect-ratio: 1; }
+.black .cell { background: #1f1f1f; }
+.cell.buy { background: var(--hatch); } .cell.sell { background: var(--coral); }
+
+/* ---------- patterns ---------- */
+/* stat band: 3-4 figure cells, one on a deep-teal plane */
+.stats { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: 1px solid var(--ink); width: 100%; align-self: flex-start; }
+.stat { padding: 36px 40px 40px 0; border-right: 1px solid var(--hair-soft); display: flex; flex-direction: column; gap: 18px; min-height: 420px; }
+.stat + .stat { padding-left: 40px; }
+.stat:last-child { border-right: 0; }
+.stat .fig { font-weight: 300; font-size: 112px; line-height: .95; letter-spacing: -0.04em; }
+.stat .fig small { font-size: .42em; letter-spacing: -0.01em; margin-left: 6px; }
+.stat .what { font-size: 30px; line-height: 1.3; font-weight: 400; color: var(--ink); }
+.stat .base { margin-top: auto; padding-top: 18px; border-top: 1px solid var(--hair-soft); font: 400 22px/1.35 var(--mono); color: var(--muted); }
+.stat.plane { background: var(--deep-teal); color: #fff; padding-left: 40px; border-right: 0; }
+.stat.plane .what { color: #fff; } .stat.plane .base { color: var(--mist); border-top-color: rgb(255 255 255 / .2); }
+
+/* ladder: ranked horizontal bars */
+.ladder { display: flex; flex-direction: column; gap: 26px; flex: 1; }
+.rung { display: grid; grid-template-columns: 440px 1fr 150px; align-items: center; gap: 28px; }
+.rung .name { font-size: 28px; line-height: 1.2; } .rung .name small { display: block; font: 400 20px/1.3 var(--mono); color: var(--muted); margin-top: 4px; }
+.rung .track { height: 56px; position: relative; background: var(--sunk); }
+.rung .fill { position: absolute; inset: 0 auto 0 0; background: var(--hair); transform-origin: 0 50%; }
+.rung .ci { position: absolute; top: -8px; bottom: -8px; border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); }
+.rung .val { font-weight: 300; font-size: 44px; letter-spacing: -0.03em; text-align: right; }
+.rung.lead-r .fill { background: var(--deep-teal); } .rung.lead-r .val { font-weight: 400; }
+.rung.base-r .fill { background: var(--ochre); }
+.rung.ref .track { background: transparent; } .rung.ref .fill { background: transparent; border: 1.5px dashed var(--ink); }
+
+/* step track: steps on a hairline with a travelling marker */
+.track4 { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 40px; padding-top: 64px; }
+.track4::before { content: ''; position: absolute; left: 0; right: 0; top: 18px; border-top: 1.5px solid var(--ink); }
+.track4 .runner { position: absolute; top: 9px; left: var(--to, calc(75% + 26px)); width: 20px; height: 20px; background: var(--teal); }
+.step { position: relative; display: flex; flex-direction: column; gap: 14px; }
+.step::before { content: ''; position: absolute; top: -52px; left: 0; width: 12px; height: 12px; background: var(--ground); border: 1.5px solid var(--ink); }
+.step .no { font: 400 22px/1 var(--mono); color: var(--muted); letter-spacing: .06em; }
+.step h3 { font-weight: 400; font-size: 40px; letter-spacing: -0.02em; }
+.step p { font-size: 26px; line-height: 1.35; color: var(--ink-2); font-weight: 350; }
+
+/* ledger rows: label | value | tag */
+.rows { display: flex; flex-direction: column; border-top: 1px solid var(--ink); flex: 1; }
+.row { display: grid; grid-template-columns: 300px 1fr; gap: 40px; padding: 26px 0; border-bottom: 1px solid var(--hair-soft); align-items: baseline; }
+.row .k { font: 400 22px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.row .v { font-size: 32px; line-height: 1.32; font-weight: 350; }
+.row .v b { font-weight: 500; }
+.black .rows { border-top-color: var(--on-black-3); } .black .row { border-bottom-color: var(--hair-dark); }
+.black .row .k { color: var(--on-black-3); } .black .row .v { color: var(--on-black); }
+.tagm { display: inline-block; font: 400 18px/1 var(--mono); letter-spacing: .08em; padding: 6px 8px; border: 1px solid currentColor; margin-left: 12px; vertical-align: 6px; color: var(--muted); }
+
+/* side note column (.tight for three figures) */
+.side { width: 470px; flex: none; display: flex; flex-direction: column; gap: 34px; }
+.kv .fig { font-weight: 300; font-size: 84px; line-height: 1; letter-spacing: -0.04em; }
+.kv .fig small { font-size: .45em; margin-left: 4px; }
+.kv p:not(.fig) { font-size: 26px; line-height: 1.35; color: var(--ink-2); margin-top: 10px; font-weight: 350; }
+.black .kv p { color: var(--on-black-2); }
+.side.tight { gap: 24px; } .side.tight .kv .fig { font-size: 68px; } .side.tight .kv p:not(.fig) { font-size: 24px; margin-top: 6px; }
+
+/* legend chips */
+.legend { display: flex; gap: 34px; font: 400 20px/1 var(--mono); color: var(--muted); margin-top: 22px; }
+.legend span { display: inline-flex; align-items: center; gap: 10px; }
+.legend i { width: 18px; height: 18px; display: inline-block; background: var(--hair); }
+.legend i.buy { background: var(--hatch); } .legend i.sell { background: var(--coral); } .legend i.cap { background: none; border-top: 2px dashed var(--coral); height: 0; width: 26px; }
+
+/* ---------- motion: plays each time a slide becomes active ---------- */
+@keyframes rise { from { opacity: 0; transform: translateY(28px); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes grow { from { transform: scaleY(0); } }
+@keyframes wipe { from { transform: scaleX(0); } }
+@keyframes clip { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes snap { from { opacity: 0; transform: scale(1.08); } }
+@keyframes light { from { opacity: .15; } }
+@keyframes run { from { left: 0; } }
+@keyframes plane { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+.active .a-rise { animation: rise .9s var(--ease) both; animation-delay: calc(var(--i, 0) * 110ms + 120ms); }
+.active .a-fade { animation: fade .9s var(--ease) both; animation-delay: calc(var(--i, 0) * 110ms + 120ms); }
+.active .a-clip { animation: clip 1.1s var(--ease) both; animation-delay: calc(var(--i, 0) * 110ms + 120ms); }
+.active .a-wipe { animation: wipe 1.2s var(--ease) both; animation-delay: calc(var(--i, 0) * 110ms + 200ms); }
+.active .a-plane { animation: plane 1s var(--ease) both; animation-delay: calc(var(--i, 0) * 110ms + 120ms); }
+.active .brk.a-snap::before { animation: snap .6s var(--ease) both; animation-delay: calc(var(--i, 0) * 110ms + 200ms); }
+.active .dc-bar { animation: grow .8s var(--ease) both; animation-delay: calc(var(--b) * 7ms + var(--d0, 300ms)); }
+.active .cell { animation: light .5s linear both; animation-delay: calc(var(--b) * 12ms + var(--d0, 300ms)); }
+.active .rung .fill { animation: wipe 1.3s var(--ease) both; animation-delay: calc(var(--i, 0) * 140ms + 350ms); }
+.active .dc-mark { animation: fade .6s var(--ease) both; animation-delay: var(--dm, 1300ms); }
+.active .track4 .runner { animation: run 2.6s var(--ease) both .4s; }
+
+/* click-by-click reveals */
+.frag { opacity: 0; transform: translateY(18px); transition: opacity .6s var(--ease), transform .6s var(--ease); }
+.frag.shown { opacity: 1; transform: none; }
+
+/* ---------- static (screenshots / PPTX) and print (PDF) ---------- */
+.static *, .static *::before, .static *::after, .print *, .print *::before, .print *::after { animation: none !important; transition: none !important; }
+.static .frag, .print .frag { opacity: 1; transform: none; }
+.static .deck { left: 0; top: 0; transform: none !important; }
+.print, .print body { overflow: visible; height: auto; background: #fff; }
+.print .deck { position: static; transform: none !important; width: 1920px; height: auto; }
+.print .slide { position: relative; opacity: 1; visibility: visible; break-after: page; }
+@page { size: 1920px 1080px; margin: 0; }
+
+/* presenter hint */
+.hint { position: fixed; right: 16px; bottom: 12px; font: 12px var(--mono); color: #666; opacity: 0; transition: opacity .4s; z-index: 9; pointer-events: none; }
+.hint.on { opacity: 1; }

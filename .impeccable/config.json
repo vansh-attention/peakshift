@@ -1,0 +1,38 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "createdAt": "2026-12-06T02:53:37.253Z",
+        "reason": "Claude: user asked the deck to match the PeakShift website; web/src/styles/tokens.css sets Geist + Geist Mono as the site faces"
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist mono",
+        "createdAt": "2026-12-06T02:53:38.461Z",
+        "reason": "Claude: user asked the deck to match the PeakShift website; web/src/styles/tokens.css sets Geist + Geist Mono as the site faces"
+      },
+      {
+        "rule": "oversized-h1",
+        "value": "*",
+        "files": [
+          "deck/PeakShift.html"
+        ],
+        "createdAt": "2026-12-06T02:53:42.873Z",
+        "reason": "Claude: slide cover, not a web hero; the h1 is the site's own three-line claim (2-4 words a line) and the 1920x1080 render shows lead, chart and team row all fit"
+      },
+      {
+        "rule": "oversized-h1",
+        "value": "*",
+        "files": [
+          "deck/src/index.html"
+        ],
+        "createdAt": "2026-12-06T02:53:44.359Z",
+        "reason": "Claude: slide cover, not a web hero; the h1 is the site's own three-line claim (2-4 words a line) and the 1920x1080 render shows lead, chart and team row all fit"
+      }
+    ]
+  }
+}

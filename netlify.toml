@@ -1,0 +1,11 @@
+# The deployable site is the Vite + React app in web/ (npm, package-lock.json).
+[build]
+  base    = "web"
+  # Install from the lockfile first (incl. devDependencies: tsc, vite) so the
+  # build never depends on a separate install step having run.
+  command = "npm ci --include=dev && npm run build"   # build = tsc -b && vite build
+  publish = "dist"            # relative to base -> web/dist
+
+[build.environment]
+  # Vite 8 / Rolldown require Node ^20.19 or >=22.12.
+  NODE_VERSION = "22"

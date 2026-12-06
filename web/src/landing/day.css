@@ -14,42 +14,53 @@
 .lp-day[data-step='a']::before { opacity: 1; }
 
 /* ---------- hero: display-xl claim in ground, the lead on the right column, the key, the actions ---------- */
+/* The hero is a 2 x 3 matrix on the board. Columns: the main column is the day grid's 24 hour-columns (board cols 1-25),
+   a one-cell gutter, then the side column (cols 26-34), the column the story's figures use. Bands, each one's top edge
+   shared across both columns:
+     1  rows 1.25-10.25   the claim over the lead          |  the battery (Battery3D.tsx), from the claim's cap line
+     2  rows 11-15        the day grid, hours below         |  the buy / sell / wait key, one row per quarter-hour row
+     3  rows 16.5-18.5    the two actions                   |  the scroll cue
+   Nothing in the side column shares a pixel with a word in the main column. */
 .lp-day .lp-hero {
-  display: grid; grid-template-columns: calc(var(--c) * 25) minmax(0, 1fr);
-  align-content: end; align-items: last baseline;
+  --hero-fs: clamp(3.5rem, calc(var(--c) * 1.8), 6rem);
+  --lede-fs: max(16px, calc(var(--c) * 0.42));
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
 }
 .lp-day .lp-hero .lp-claim-hero {
-  font: 300 clamp(3.5rem, calc(var(--c) * 2.4), 6rem) / 1.04 var(--font-sans);
+  width: max-content; max-width: 100%; font: 300 var(--hero-fs) / 1.04 var(--font-sans);
   letter-spacing: var(--track-tight); color: var(--ground);
 }
-.lp-day .lp-hero .lp-claim-hero .hl { color: var(--mist-teal); }
+.lp-day .lp-hero .lp-claim-hero .hl { color: var(--on-black-3); }
 .lp-hero .lp-claim-hero span { display: block; animation: lp-rise 0.7s var(--ease) both; }
 .lp-hero .lp-claim-hero span:nth-child(2) { animation-delay: 0.12s; }
 .lp-hero .lp-claim-hero span:nth-child(3) { animation-delay: 0.24s; }
 .lp-day .lp-hero .lp-sub {
-  margin: 0; max-width: 36ch; font: 400 max(16px, calc(var(--c) * 0.46)) / 1.45 var(--font-sans);
-  color: var(--mist-teal-2); animation: lp-rise 0.7s var(--ease) 0.4s both;
+  margin: calc(var(--c) * 0.6) 0 0; max-width: 60ch; text-wrap: balance;
+  font: 400 var(--lede-fs) / 1.45 var(--font-sans);
+  color: var(--on-black-2); animation: lp-rise 0.7s var(--ease) 0.4s both;
 }
 @keyframes lp-rise { from { opacity: 0; transform: translateY(calc(var(--c) * 0.5)); } }
 
 /* the buy / sell / wait key, on the dark field */
 .lp-vocab { display: grid; grid-template-rows: repeat(4, var(--c)); align-items: center; }
-.lp-vocab p { font: 400 max(14px, calc(var(--c) * 0.4)) / 1.2 var(--font-sans); color: var(--mist-teal); }
+.lp-vocab p { font: 400 max(14px, calc(var(--c) * 0.4)) / 1.2 var(--font-sans); color: var(--on-black-3); }
 .lp-vocab > span {
   display: flex; align-items: center; gap: calc(var(--c) * 0.32);
   font: 400 max(14px, calc(var(--c) * 0.4)) / 1 var(--font-mono); letter-spacing: var(--track-mono); text-transform: uppercase; color: var(--ground);
 }
 .lp-vocab b { font-weight: 400; min-width: 4.4ch; }
-.lp-vocab small { font: 400 max(14px, calc(var(--c) * 0.4)) / 1.2 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--mist-teal-2); }
+.lp-vocab small { font: 400 max(14px, calc(var(--c) * 0.4)) / 1.2 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--on-black-2); }
 .lp .lp-vocab i[class^='sw-'] { width: calc(var(--c) * 0.62); height: calc(var(--c) * 0.62); }
 .lp .lp-vocab .sw-wait { background: color-mix(in srgb, var(--ground) 25%, transparent); }
 
-/* actions row (shared with the closing CTA in ProofStage) */
+/* actions row (shared with the closing CTA in ProofStage); on the hero the cue takes the side column */
 .lp-hero-act { display: flex; align-items: center; gap: calc(var(--c) * 0.4); }
+.lp-day .lp-hero-act .lp-cue { position: absolute; left: calc(25 * var(--c)); width: calc(8 * var(--c)); margin: 0; align-items: flex-start; text-wrap: balance; }
+.lp-day .lp-hero-act .lp-cue .arw { margin-top: 0.2em; }
 .lp .lp-hero-act .btn { font-size: max(14px, calc(var(--c) * 0.38)); padding: calc(var(--c) * 0.34) calc(var(--c) * 0.6); }
 .lp-cue {
   margin-left: auto; display: inline-flex; align-items: center; gap: 10px;
-  font: 400 max(14px, calc(var(--c) * 0.36)) / 1.2 var(--font-mono); letter-spacing: var(--track-mono); text-transform: uppercase; color: var(--mist-teal);
+  font: 400 max(14px, calc(var(--c) * 0.36)) / 1.2 var(--font-mono); letter-spacing: var(--track-mono); text-transform: uppercase; color: var(--on-black-3);
 }
 .lp-cue .arw { width: 14px; height: 10px; flex: none; }
 
@@ -164,7 +175,7 @@
   transition: color 0.6s var(--ease);
 }
 .lp-hours span { position: absolute; top: calc(var(--bo) + 8px); transform: translateX(-2px); }
-.lp-day[data-step='a'] :is(.lp-qlabels, .lp-hours) span { color: var(--mist-teal); }
+.lp-day[data-step='a'] :is(.lp-qlabels, .lp-hours) span { color: var(--on-black-3); }
 
 /* ---------- battery: a hairline case, eight slabs that fill in teal ---------- */
 .lp-battery { display: flex; flex-direction: column-reverse; gap: 3px; padding: 4px; border: var(--line) solid var(--ink); }

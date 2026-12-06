@@ -94,13 +94,13 @@
 
 .lp-top[data-tone='dark'] {
   background-color: transparent; border-bottom-color: transparent;
-  --trk: color-mix(in srgb, var(--ground) 40%, transparent); --trk-fill: var(--mist-teal);
+  --trk: color-mix(in srgb, var(--ground) 40%, transparent); --trk-fill: var(--ground);
 }
 .lp-top[data-tone='dark'] .wordmark, .lp-top[data-tone='dark'] .lp-count { color: var(--ground); }
-.lp-top[data-tone='dark'] .lp-count:hover, .lp-top[data-tone='dark'] .wordmark:hover { color: var(--mist-teal); }
+.lp-top[data-tone='dark'] .lp-count:hover, .lp-top[data-tone='dark'] .wordmark:hover { color: var(--on-black-2); }
 .lp-top[data-tone='dark'] .btn.lp-top-btn { color: var(--ground); border-color: color-mix(in srgb, var(--ground) 85%, transparent); }
-.lp-top[data-tone='dark'] .btn.lp-top-btn:hover { background: var(--ground); color: var(--abyss); border-color: var(--ground); }
-.lp-top[data-tone='dark'] :focus-visible { outline-color: var(--mist-teal); }
+.lp-top[data-tone='dark'] .btn.lp-top-btn:hover { background: var(--ground); color: var(--black); border-color: var(--ground); }
+.lp-top[data-tone='dark'] :focus-visible { outline-color: var(--ground); }
 
 /* ---------- figures ---------- */
 .lp-fig { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--c) * 0.35); }

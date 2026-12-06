@@ -7,12 +7,12 @@
 @media (prefers-reduced-motion: no-preference) {
   .lp .lp-proof:not([data-in]) [data-k] .ink-w { color: var(--hairline); animation: none; }
   .lp .lp-biz:not([data-in]) .ink-w { color: var(--hairline); }
-  .lp .lp-cta:not([data-in]) .ink-w { color: color-mix(in srgb, var(--ground) 22%, var(--abyss)); }
+  .lp .lp-cta:not([data-in]) .ink-w { color: color-mix(in srgb, var(--ground) 22%, var(--black)); }
 }
 .lp .lp-biz[data-in] .ink-w { animation: pf-ink 0.7s var(--ease) both; animation-delay: calc(80ms + var(--wi, 0) * 45ms); }
 .lp .lp-cta[data-in] .ink-w { animation: pf-ink-dark 0.7s var(--ease) both; animation-delay: calc(80ms + var(--wi, 0) * 45ms); }
 @keyframes pf-ink { from { color: var(--hairline); } }
-@keyframes pf-ink-dark { from { color: color-mix(in srgb, var(--ground) 22%, var(--abyss)); } }
+@keyframes pf-ink-dark { from { color: color-mix(in srgb, var(--ground) 22%, var(--black)); } }
 
 /* ---------- shared: stat cells on the board (left-aligned, sized in board units) ---------- */
 .lp .pf-band .stat-cell, .lp .pf-gain .stat-cell, .lp .pf-npv .stat-cell {
@@ -120,14 +120,14 @@
 
 /* ---------- CTA: the closing abyss field ---------- */
 .lp .lp-plain.lp-cta { background: var(--field-abyss); color: var(--ground); }
-.lp-cta ::selection { background: var(--mist-teal); color: var(--abyss); }
-.lp-cta :focus-visible { outline-color: var(--mist-teal); }
+.lp-cta ::selection { background: var(--ground); color: var(--black); }
+.lp-cta :focus-visible { outline-color: var(--ground); }
 .lp .pf-cta-frame.at {
   height: auto; display: flex; flex-direction: column; gap: calc(var(--c) * 1);
   padding: calc(var(--c) * 1.1) calc(var(--c) * 1.2);
 }
 .lp-cta .lp-claim { color: var(--ground); font-weight: 300; }
-.lp-cta .lp-sub { color: var(--mist-teal-2); }
+.lp-cta .lp-sub { color: var(--on-black-2); }
 .pf-act { display: flex; flex-wrap: wrap; gap: calc(var(--c) * 0.4); }
 .lp .pf-act .btn { font-size: max(14px, calc(var(--c) * 0.38)); padding: calc(var(--c) * 0.3) calc(var(--c) * 0.5); }
 /* The closing signature: the name, very large and light, barely lifted off the field. */
@@ -138,7 +138,7 @@
 }
 .pf-src {
   font: 400 max(14px, calc(var(--c) * 0.34)) / 1.45 var(--font-mono); letter-spacing: var(--track-mono);
-  text-transform: uppercase; color: var(--mist-teal); max-width: 132ch;
+  text-transform: uppercase; color: var(--on-black-3); max-width: 132ch;
 }
 
 /* ---------- reduced motion: end states (base.css already drops transitions and animations) ---------- */

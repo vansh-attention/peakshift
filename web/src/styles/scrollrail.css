@@ -21,7 +21,7 @@
   }
   /* over the dark hero and closing fields (Landing.tsx mirrors the top bar's data-tone here on the same frame) */
   .rail[data-tone='dark'] {
-    --rl-track: color-mix(in srgb, var(--mist-teal) 40%, var(--abyss)); --rl-tick: var(--mist-teal); --rl-on: var(--ground);
+    --rl-track: color-mix(in srgb, var(--ground) 22%, var(--black)); --rl-tick: var(--on-black-3); --rl-on: var(--ground);
   }
 
   .rail-hit {
@@ -58,8 +58,8 @@
   /* "06 / 16  BATTERY →" beside the hovered tick: the shared .tag primitive, pointing at the rail */
   .rail-tag { position: absolute; right: 22px; translate: 0 -50%; pointer-events: none; }
   .rail-tag .rail-k { color: var(--muted); }
-  .rail[data-tone='dark'] .rail-tag { background: var(--abyss); color: var(--ground); border-color: var(--ground); }
-  .rail[data-tone='dark'] .rail-tag .rail-k { color: var(--mist-teal); }
+  .rail[data-tone='dark'] .rail-tag { background: var(--black); color: var(--ground); border-color: var(--ground); }
+  .rail[data-tone='dark'] .rail-tag .rail-k { color: var(--on-black-3); }
 }
 
 @media print { .rail { display: none; } }

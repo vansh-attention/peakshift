@@ -156,13 +156,13 @@ export function DayStage({ story, capShare, sinceYear, longRun, nDays, go, onPla
         <Suspense fallback={null}><Battery3D story={story} /></Suspense>
         <div className="lp-frame lp-gridbg">
           <div className="lp-board">
-            <div className="lp-hero at" data-k="a" style={at(1, 1.5, 33.5, 8)}>
+            <div className="lp-hero at" data-k="a" style={at(1, 1.25, 24, 9)}>
               <h1 className="lp-claim lp-claim-hero">
                 <span>Buy the noon.</span>{' '}<span>Sell the evening.</span>{' '}<span className="hl">Decide a day early.</span>
               </h1>
-              <p className="lp-sub">PeakShift plans when a grid battery should charge and discharge on India's power exchange: a day ahead, in 96 fifteen-minute blocks, scored at the prices that actually cleared.</p>
+              <p className="lp-sub">PeakShift plans when a grid battery should charge and discharge on India's power exchange: a day ahead, in 96 fifteen‑minute blocks, scored at the prices that actually cleared.</p>
             </div>
-            <div className="lp-vocab at" data-k="a" style={at(26, 11, 9, 4)}>
+            <div className="lp-vocab at" data-k="a" style={at(26, 11, 8, 4)}>
               <p>In every block the battery can</p>
               <span><i className="sw-buy" /><b>Buy</b> <small>charge from the grid</small></span>
               <span><i className="sw-sell" /><b>Sell</b> <small>discharge into it</small></span>

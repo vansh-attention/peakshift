@@ -13,45 +13,52 @@
 }
 .lp-day[data-step='a']::before { opacity: 1; }
 
-/* ---------- hero: display-xl claim in ground, the lead on the right column, the key, the actions ---------- */
+/* ---------- hero: one centred column over the turning battery ---------- */
+/* Lockup, claim, lead and actions stack on the viewport's centre line; the scroll cue sits at the foot of the frame.
+   The battery (Battery3D.tsx) runs behind the whole field like a background film, dimmed by colour so every word
+   keeps its contrast. The day grid and its axes wait off stage until the first price (step b1). */
 .lp-day .lp-hero {
-  display: grid; grid-template-columns: calc(var(--c) * 25) minmax(0, 1fr);
-  align-content: end; align-items: last baseline;
+  --hero-fs: clamp(3.5rem, calc(var(--c) * 1.8), 6rem);
+  --lede-fs: max(16px, calc(var(--c) * 0.42));
+  position: absolute; inset: 0; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: calc(var(--c) * 1.25) var(--c) calc(var(--c) * 1.5); text-align: center;
 }
+.lp-lockup {
+  display: inline-flex; align-items: center; gap: 0.42em; margin-bottom: calc(var(--c) * 0.9);
+  font: 500 max(22px, calc(var(--c) * 0.62)) / 1 var(--font-sans); letter-spacing: var(--track-tight); color: var(--ground);
+  animation: lp-rise 0.7s var(--ease) both;
+}
+.lp-lockup .wm-mark { width: 0.95em; height: 0.95em; }
 .lp-day .lp-hero .lp-claim-hero {
-  font: 300 clamp(3.5rem, calc(var(--c) * 2.4), 6rem) / 1.04 var(--font-sans);
+  font: 300 var(--hero-fs) / 1.04 var(--font-sans);
   letter-spacing: var(--track-tight); color: var(--ground);
 }
-.lp-day .lp-hero .lp-claim-hero .hl { color: var(--mist-teal); }
-.lp-hero .lp-claim-hero span { display: block; animation: lp-rise 0.7s var(--ease) both; }
-.lp-hero .lp-claim-hero span:nth-child(2) { animation-delay: 0.12s; }
-.lp-hero .lp-claim-hero span:nth-child(3) { animation-delay: 0.24s; }
+.lp-day .lp-hero .lp-claim-hero .hl { color: var(--on-black-3); }
+.lp-hero .lp-claim-hero span { display: block; animation: lp-rise 0.7s var(--ease) 0.08s both; }
+.lp-hero .lp-claim-hero span:nth-child(2) { animation-delay: 0.2s; }
+.lp-hero .lp-claim-hero span:nth-child(3) { animation-delay: 0.32s; }
 .lp-day .lp-hero .lp-sub {
-  margin: 0; max-width: 36ch; font: 400 max(16px, calc(var(--c) * 0.46)) / 1.45 var(--font-sans);
-  color: var(--mist-teal-2); animation: lp-rise 0.7s var(--ease) 0.4s both;
+  margin: calc(var(--c) * 0.6) 0 0; max-width: 60ch; text-wrap: balance;
+  font: 400 var(--lede-fs) / 1.45 var(--font-sans);
+  color: var(--on-black-2); animation: lp-rise 0.7s var(--ease) 0.44s both;
 }
 @keyframes lp-rise { from { opacity: 0; transform: translateY(calc(var(--c) * 0.5)); } }
 
-/* the buy / sell / wait key, on the dark field */
-.lp-vocab { display: grid; grid-template-rows: repeat(4, var(--c)); align-items: center; }
-.lp-vocab p { font: 400 max(14px, calc(var(--c) * 0.4)) / 1.2 var(--font-sans); color: var(--mist-teal); }
-.lp-vocab > span {
-  display: flex; align-items: center; gap: calc(var(--c) * 0.32);
-  font: 400 max(14px, calc(var(--c) * 0.4)) / 1 var(--font-mono); letter-spacing: var(--track-mono); text-transform: uppercase; color: var(--ground);
-}
-.lp-vocab b { font-weight: 400; min-width: 4.4ch; }
-.lp-vocab small { font: 400 max(14px, calc(var(--c) * 0.4)) / 1.2 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--mist-teal-2); }
-.lp .lp-vocab i[class^='sw-'] { width: calc(var(--c) * 0.62); height: calc(var(--c) * 0.62); }
-.lp .lp-vocab .sw-wait { background: color-mix(in srgb, var(--ground) 25%, transparent); }
-
 /* actions row (shared with the closing CTA in ProofStage) */
 .lp-hero-act { display: flex; align-items: center; gap: calc(var(--c) * 0.4); }
+.lp-hero > .lp-hero-act { justify-content: center; margin-top: calc(var(--c) * 0.9); animation: lp-rise 0.7s var(--ease) 0.56s both; }
 .lp .lp-hero-act .btn { font-size: max(14px, calc(var(--c) * 0.38)); padding: calc(var(--c) * 0.34) calc(var(--c) * 0.6); }
 .lp-cue {
   margin-left: auto; display: inline-flex; align-items: center; gap: 10px;
-  font: 400 max(14px, calc(var(--c) * 0.36)) / 1.2 var(--font-mono); letter-spacing: var(--track-mono); text-transform: uppercase; color: var(--mist-teal);
+  font: 400 max(14px, calc(var(--c) * 0.36)) / 1.2 var(--font-mono); letter-spacing: var(--track-mono); text-transform: uppercase; color: var(--on-black-3);
 }
 .lp-cue .arw { width: 14px; height: 10px; flex: none; }
+.lp-hero > .lp-cue { position: absolute; left: 50%; bottom: calc(var(--c) * 0.75); margin: 0; transform: translateX(-50%); white-space: nowrap; }
+
+/* the day grid and its axes are off stage on the hero, and arrive with the first price */
+.lp-day :is(.lp-cells, .lp-qlabels, .lp-hours) { transition: opacity 0.45s var(--ease), visibility 0s; }
+.lp-day[data-step='a'] :is(.lp-cells, .lp-qlabels, .lp-hours) { opacity: 0; visibility: hidden; transition: opacity 0.25s var(--ease), visibility 0s linear 0.25s; }
 
 /* ---------- the day: curve ---------- */
 .lp-curve > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -97,19 +104,13 @@
 .lp-cells > .lp-daybk { position: absolute; inset: calc(-1 * var(--bo)); }
 .lp-daybk::before { transition: border-color 0.6s var(--ease); }
 .lp-daybk > .bk { transition: background-color 0.6s var(--ease); }
-.lp-day[data-step='a'] .lp-daybk { --bk: var(--ground); --bk-line: color-mix(in srgb, var(--ground) 50%, transparent); }
 
-/* a 1px transparent border makes the hairline gap; the hero draws each empty cell as a thin ground outline */
+/* a 1px transparent border makes the hairline gap */
 .lp-cell {
   position: relative; display: block; border: 1px solid transparent; background-clip: padding-box; background-color: transparent;
   outline: var(--line) solid var(--cell-line, transparent); outline-offset: calc(-1px - var(--line));
   transition: background-color 0.5s var(--ease) calc(var(--d, 0) * 1ms), outline-color var(--t-state) var(--ease);
 }
-.lp-day[data-step='a'] .lp-cell {
-  --cell-line: color-mix(in srgb, var(--ground) 30%, transparent);
-  animation: lp-cell-in 0.5s var(--ease) both; animation-delay: calc(350ms + var(--i) * 6ms);
-}
-@keyframes lp-cell-in { from { opacity: 0; transform: scale(0.5); } }
 /* prices: the neutral ramp (--r*, --l* map to --p* in landing.css) */
 .lp-day[data-seen~='b1'] .lp-cell { --d: calc(var(--i) * 8); background-color: var(--r0); }
 .lp-day[data-seen~='b2'] .lp-cell { --d: calc(var(--i) * 3); }
@@ -164,7 +165,6 @@
   transition: color 0.6s var(--ease);
 }
 .lp-hours span { position: absolute; top: calc(var(--bo) + 8px); transform: translateX(-2px); }
-.lp-day[data-step='a'] :is(.lp-qlabels, .lp-hours) span { color: var(--mist-teal); }
 
 /* ---------- battery: a hairline case, eight slabs that fill in teal ---------- */
 .lp-battery { display: flex; flex-direction: column-reverse; gap: 3px; padding: 4px; border: var(--line) solid var(--ink); }

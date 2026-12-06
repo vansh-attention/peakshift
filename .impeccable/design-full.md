@@ -245,6 +245,12 @@ The 24 × 4 grid of 96 cells is the product's specimen. Cells are square, separa
 ### Stat band (signature)
 Used for the proof (97.7% / 95.3% / 65.8%), the plan's ₹ (plan / fixed rule / hindsight) and the business case (IRR merchant / tender). One plane cell carries the claim or the winning figure; the comparison figures sit in hairline cells in `figure` weight 250 with mono labels.
 
+### Hero layout (landing)
+Near-black field (`--black` #0A0A0A), white claim, grey third line and lead. One centred column on the viewport's centre line (not the board's, which snaps to whole cells): the lockup (mark + name, ~0.62 cell, the bar's wordmark steps out while it shows), the claim (1.8 cells, 3 lines), the lead (60ch, balanced), the two actions; the scroll cue sits centred at the foot of the frame. The day grid and its axes wait off stage until the first price (step b1).
+
+### Hero battery (landing, background film)
+The 20 ft battery container as a minimal three.js drawing (`web/src/landing/Battery3D.tsx`) behind the whole hero, like a background video: the container's twelve edges and 96 module slabs, two rows of racks eight high, turning a full orbit every 60 s while the slabs play the story day's plan in a 24 s loop (charged level rises while it buys, falls while it sells). Fitted over a whole turn to 90% x 74% of the frame, centred. Dimmed by colour, mixed in sRGB toward the black: edges `ground` 70% toward black, charge `mist-teal` 68% toward black, so the grey third line keeps 3:1 and the lead 4.5:1 over the brightest slab face. A filling slab is mixed premultiplied, so it never flashes brighter than empty or charged. Reduced motion: one still frame.
+
 ### Charts
 Hand-built SVG (d3-scale/d3-shape), on ground. Axes and gridlines `hairline-soft`, tick labels mono 14px `muted`, no chart frame. Series roles: PeakShift `deep-teal` 2.5px; hindsight `ink` 1.5px dashed 4 3; yesterday `ochre` 1.5px; fixed rule `quiet` 1.5px. Direct end labels in mono (no legends where labels fit). Forecast band: `mist-teal` at 45% with the P50 dashed `deep-teal`.
 

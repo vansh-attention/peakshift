@@ -79,7 +79,9 @@
   transition: background-color var(--t-state) var(--ease), border-color var(--t-state) var(--ease);
 }
 .lp-top-in { position: absolute; top: 0; bottom: 0; left: var(--board-x); width: calc(35 * var(--c)); display: flex; align-items: center; gap: calc(var(--c) * 0.5); padding: 0 var(--c); }
-.lp-top .wordmark { margin-right: auto; font-size: max(20px, calc(var(--c) * 0.4)); }
+.lp-top .wordmark { margin-right: auto; font-size: max(20px, calc(var(--c) * 0.4)); transition: color var(--t-state) var(--ease), opacity var(--t-state) var(--ease), visibility 0s; }
+/* on the hero the centred lockup carries the name, so the bar's wordmark steps out */
+.lp-top[data-hero] .wordmark { opacity: 0; visibility: hidden; transition: opacity var(--t-state) var(--ease), visibility 0s linear var(--t-state); }
 /* whole-story progress: a hairline track, the teal fill scaled by --gp (written per frame, no layout) */
 .lp-progress { position: relative; flex: none; width: calc(var(--c) * 3); height: 2px; background: linear-gradient(var(--trk), var(--trk)) 0 50% / 100% var(--line) no-repeat; }
 .lp-progress i { position: absolute; inset: 0; background: var(--trk-fill); transform-origin: left; transform: scaleX(var(--gp, 0)); }
@@ -94,13 +96,13 @@
 
 .lp-top[data-tone='dark'] {
   background-color: transparent; border-bottom-color: transparent;
-  --trk: color-mix(in srgb, var(--ground) 40%, transparent); --trk-fill: var(--mist-teal);
+  --trk: color-mix(in srgb, var(--ground) 40%, transparent); --trk-fill: var(--ground);
 }
 .lp-top[data-tone='dark'] .wordmark, .lp-top[data-tone='dark'] .lp-count { color: var(--ground); }
-.lp-top[data-tone='dark'] .lp-count:hover, .lp-top[data-tone='dark'] .wordmark:hover { color: var(--mist-teal); }
+.lp-top[data-tone='dark'] .lp-count:hover, .lp-top[data-tone='dark'] .wordmark:hover { color: var(--on-black-2); }
 .lp-top[data-tone='dark'] .btn.lp-top-btn { color: var(--ground); border-color: color-mix(in srgb, var(--ground) 85%, transparent); }
-.lp-top[data-tone='dark'] .btn.lp-top-btn:hover { background: var(--ground); color: var(--abyss); border-color: var(--ground); }
-.lp-top[data-tone='dark'] :focus-visible { outline-color: var(--mist-teal); }
+.lp-top[data-tone='dark'] .btn.lp-top-btn:hover { background: var(--ground); color: var(--black); border-color: var(--ground); }
+.lp-top[data-tone='dark'] :focus-visible { outline-color: var(--ground); }
 
 /* ---------- figures ---------- */
 .lp-fig { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--c) * 0.35); }

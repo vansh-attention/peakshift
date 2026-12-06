@@ -37,7 +37,12 @@
   --q0: #eef5f6; --q1: #cfe3e5; --q2: #96c1c5; --q3: #5e9fa6; --q4: #267c86; --q5: #00525f; --q6: #001f24;
 
   /* ---- fields ---- */
-  --field-abyss: var(--abyss);
+  /* The landing's dark fields (hero, closing call) are plain black and white: near-black ground, white ink, two greys.
+     Teal and coral stay for buy / sell data only. */
+  --black: #0a0a0a;
+  --on-black-2: #c4c4c4;   /* secondary text on black, 12.6:1 */
+  --on-black-3: #8c8c8c;   /* quiet text and the claim's third line on black, 5.9:1 */
+  --field-abyss: var(--black);
   --field-teal: linear-gradient(180deg, var(--mist-teal-2) 0%, var(--mist-teal) 48%, var(--teal) 100%);
 
   /* ---- type ---- */

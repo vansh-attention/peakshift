@@ -1,6 +1,7 @@
 import './day.css'
 import { lazy, Suspense, useRef, type CSSProperties, type ReactNode } from 'react'
 import { Bracket } from '../components/Bracket'
+import { Mark } from '../components/Brand'
 import { GridNumber } from '../components/GridNumber'
 import { Arrow, Tag } from '../components/Tag'
 import { longDate, num, pct, rs } from '../lib/format'
@@ -77,7 +78,7 @@ function Cells({ story }: { story: Story | null }) {
   return (
     <div className="lp-cells at" style={at(1, 11, 24, 4)} role="img"
       aria-label="The day as 96 fifteen-minute cells: 24 hour columns by 4 quarter-hour rows">
-      {/* The specimen's viewfinder: ground handles on the hero field, ink handles from the first price on (day.css). */}
+      {/* The specimen's viewfinder, framing the cells from the first price on (day.css). */}
       <Bracket className="lp-daybk" />
       {Array.from({ length: 96 }, (_, i) => {
         const cls = ['lp-cell']
@@ -155,24 +156,21 @@ export function DayStage({ story, capShare, sinceYear, longRun, nDays, go, onPla
       <div ref={pin} className="lp-pin lp-day" data-step="a" data-seen="a">
         <Suspense fallback={null}><Battery3D story={story} /></Suspense>
         <div className="lp-frame lp-gridbg">
-          <div className="lp-board">
-            <div className="lp-hero at" data-k="a" style={at(1, 1.5, 33.5, 8)}>
-              <h1 className="lp-claim lp-claim-hero">
-                <span>Buy the noon.</span>{' '}<span>Sell the evening.</span>{' '}<span className="hl">Decide a day early.</span>
-              </h1>
-              <p className="lp-sub">PeakShift plans when a grid battery should charge and discharge on India's power exchange: a day ahead, in 96 fifteen-minute blocks, scored at the prices that actually cleared.</p>
-            </div>
-            <div className="lp-vocab at" data-k="a" style={at(26, 11, 9, 4)}>
-              <p>In every block the battery can</p>
-              <span><i className="sw-buy" /><b>Buy</b> <small>charge from the grid</small></span>
-              <span><i className="sw-sell" /><b>Sell</b> <small>discharge into it</small></span>
-              <span><i className="sw-wait" /><b>Wait</b></span>
-            </div>
-            <div className="lp-hero-act at" data-k="a" style={at(1, 16.5, 33, 2)}>
+          {/* The hero is centred on the viewport, not on the board (the board is snapped to whole cells and can sit a
+              little left of centre), over the battery that turns behind it (Battery3D.tsx). */}
+          <div className="lp-hero" data-k="a">
+            <p className="lp-lockup"><Mark /><span>Peak<span className="wm-light">Shift</span></span></p>
+            <h1 className="lp-claim lp-claim-hero">
+              <span>Buy the noon.</span>{' '}<span>Sell the evening.</span>{' '}<span className="hl">Decide a day early.</span>
+            </h1>
+            <p className="lp-sub">PeakShift plans when a grid battery should charge and discharge on India's power exchange: a day ahead, in 96 fifteen‑minute blocks, scored at the prices that actually cleared.</p>
+            <div className="lp-hero-act">
               <button className="btn on-dark solid" onClick={onPlay}>Beat the algorithm</button>
               <button className="btn on-dark" onClick={() => go('plan')}>Open the console</button>
-              <span className="lp-cue"><Arrow dir="down" />Scroll, or press PgDn, to see one real day</span>
             </div>
+            <span className="lp-cue"><Arrow dir="down" />Scroll, or press PgDn, to see one real day</span>
+          </div>
+          <div className="lp-board">
 
             {claims.map((c) => (
               <div key={c.k} className="lp-say at" data-k={c.k} style={at(1, 2, 33, 6)}>

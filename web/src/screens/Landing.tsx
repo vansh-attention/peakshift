@@ -97,7 +97,7 @@ function TopBar({ beat, total, offline, go, rail }: {
   useBarState(bar, beat, rail)
   const pad = (n: number) => String(n).padStart(2, '0')
   return (
-    <header ref={bar} className="lp-top">
+    <header ref={bar} className="lp-top" data-hero={beat === 0 ? "" : undefined}>
       <div className="lp-top-in">
         <Wordmark className="lp-brand" onClick={() => scrollToY(0, { duration: 1.4 })} label="PeakShift: back to the start" />
         {offline && <span className="tag coral lp-offline" role="status">Data offline</span>}

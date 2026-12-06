@@ -79,7 +79,9 @@
   transition: background-color var(--t-state) var(--ease), border-color var(--t-state) var(--ease);
 }
 .lp-top-in { position: absolute; top: 0; bottom: 0; left: var(--board-x); width: calc(35 * var(--c)); display: flex; align-items: center; gap: calc(var(--c) * 0.5); padding: 0 var(--c); }
-.lp-top .wordmark { margin-right: auto; font-size: max(20px, calc(var(--c) * 0.4)); }
+.lp-top .wordmark { margin-right: auto; font-size: max(20px, calc(var(--c) * 0.4)); transition: color var(--t-state) var(--ease), opacity var(--t-state) var(--ease), visibility 0s; }
+/* on the hero the centred lockup carries the name, so the bar's wordmark steps out */
+.lp-top[data-hero] .wordmark { opacity: 0; visibility: hidden; transition: opacity var(--t-state) var(--ease), visibility 0s linear var(--t-state); }
 /* whole-story progress: a hairline track, the teal fill scaled by --gp (written per frame, no layout) */
 .lp-progress { position: relative; flex: none; width: calc(var(--c) * 3); height: 2px; background: linear-gradient(var(--trk), var(--trk)) 0 50% / 100% var(--line) no-repeat; }
 .lp-progress i { position: absolute; inset: 0; background: var(--trk-fill); transform-origin: left; transform: scaleX(var(--gp, 0)); }

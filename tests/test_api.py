@@ -117,7 +117,8 @@ def test_game_shape(game_day):
     for name in ("copy_yesterday", "noon_rule"):
         p = g["presets"][name]
         assert len(p) == 96 and set(p) <= {-1, 0, 1}
-    assert g["range"] == {"start": "2024-04-01", "end": "2026-12-03"}
+    r = g["range"]
+    assert r["start"] == "2024-04-01" and r["end"] >= "2026-12-03" and all(d > r["end"] for d in r["open"])
     lr = g["longrun"]
     for k in ("n_days", "period", "peakshift", "peakshift_ci", "yesterday_lp", "fixed_rule", "copy_yesterday",
               "noon_rule", "copier_wins_share", "copier_win_avg_rs", "peakshift_win_avg_rs", "p10_capture"):
@@ -200,7 +201,8 @@ def test_game_and_simulate_404(date):
     assert g.status_code == 404 and s.status_code == 404
     assert "detail" in g.json() and "detail" in s.json()
     if date == "2023-01-01":  # prices exist but no forecast: the message names the valid range
-        assert "2024-04-01" in g.json()["detail"] and "2026-12-03" in g.json()["detail"]
+        end = c.get(f"/api/game/{GAME_DAY}").json()["range"]["end"]
+        assert "2024-04-01" in g.json()["detail"] and end in g.json()["detail"]
 
 
 def test_day_has_cash_and_cum():

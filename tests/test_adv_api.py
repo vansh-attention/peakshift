@@ -32,7 +32,7 @@ cx = TestClient(app, raise_server_exceptions=False)  # sees a 500 as a response,
 N = 96
 DEMO, STORY = "2026-11-29", "2026-12-02"
 DT = 0.25
-GAME_KEYS = {"date", "weekday", "yesterday_date", "time", "yesterday", "cap", "forecast", "battery",
+GAME_KEYS = {"date", "weekday", "settled", "clears_at", "yesterday_date", "time", "yesterday", "cap", "forecast", "battery",
              "full_power_blocks", "presets", "range", "longrun"}
 BATTERY_KEYS = {"power_mw", "energy_mwh", "rte", "soc_min", "soc_max", "soc_start", "cycles_per_day",
                 "deg_cost_rs_per_mwh"}
@@ -162,7 +162,7 @@ _ENV_CASES = [
     ("PEAKSHIFT_DEMO_DAY", "   ", False, None),
     ("PEAKSHIFT_DEMO_DAY", "2019-01-01", False, None),   # no prices
     ("PEAKSHIFT_DEMO_DAY", "2023-06-15", False, None),   # prices but no forecast
-    ("PEAKSHIFT_DEMO_DAY", "2026-12-04", False, None),   # after the data
+    ("PEAKSHIFT_DEMO_DAY", "2029-12-04", False, None),   # after the data
     ("PEAKSHIFT_DEMO_DAY", "2030-01-01", False, None),
     ("PEAKSHIFT_DEMO_DAY", "NaT", False, None),
     ("PEAKSHIFT_DEMO_DAY", "-1", False, None),
@@ -236,7 +236,7 @@ def test_game_contract_shape(date, b):
     assert set(g["presets"]) == {"copy_yesterday", "noon_rule"}
     for k, p in g["presets"].items():
         assert arr96(p, int) and set(p) <= {-1, 0, 1}, k
-    assert set(g["range"]) == {"start", "end"}
+    assert set(g["range"]) == {"start", "end", "open"}
     assert g["range"]["start"] <= date <= g["range"]["end"]
     if b:
         assert g["longrun"] is None, "longrun must be null for a non-default battery"
@@ -309,7 +309,8 @@ def test_game_range_edges():
     assert r.status_code == 404 and r.headers["content-type"].startswith("application/json")
     if before >= m["data_start"]:  # it has prices but no forecast: the message must name the range
         assert s in r.json()["detail"] and e in r.json()["detail"], r.json()
-    after = (dt.date.fromisoformat(e) + dt.timedelta(days=1)).isoformat()
+    last = g["range"]["open"][-1] if g["range"]["open"] else e  # open days are playable too (planned, not scored)
+    after = (dt.date.fromisoformat(last) + dt.timedelta(days=1)).isoformat()
     assert cx.get(f"/api/game/{after}").status_code == 404
 
 
@@ -322,7 +323,7 @@ def test_game_404_for_prices_without_forecast_names_range():
         assert g["range"]["start"] in detail and g["range"]["end"] in detail, detail
 
 
-@pytest.mark.parametrize("date", ["2030-01-01", "2026-12-04", "1999-12-31", "0001-01-01", "9999-12-31"])
+@pytest.mark.parametrize("date", ["2030-01-01", "2029-12-04", "1999-12-31", "0001-01-01", "9999-12-31"])
 def test_game_404_no_prices(date):
     r = cx.get(f"/api/game/{date}")
     assert r.status_code == 404 and "detail" in r.json(), (r.status_code, r.text[:200])
@@ -352,7 +353,8 @@ def test_longrun_shape_and_sources():
     assert set(lr) == LONGRUN_KEYS, f"extra {set(lr) - LONGRUN_KEYS}, missing {LONGRUN_KEYS - set(lr)}"
     assert isinstance(lr["n_days"], int) and lr["n_days"] > 900
     rng = game(DEMO)["range"]
-    assert lr["period"] == [rng["start"], rng["end"]]
+    # The long run is the backtest; the game range can run past it onto days added by refresh_live.py.
+    assert lr["period"][0] == rng["start"] and lr["period"][0] < lr["period"][1] <= rng["end"]
     for k in ("peakshift", "yesterday_lp", "fixed_rule", "copy_yesterday", "noon_rule"):
         assert num(lr[k]) and 0 < lr[k] <= 1, (k, lr[k])
     lo, hi = lr["peakshift_ci"]
@@ -400,7 +402,7 @@ def _replay_all_days():
         s2 = cx.post("/api/simulate", json={"date": ds, "intent": g["presets"]["noon_rule"]})
         if s1.status_code != 200 or s2.status_code != 200:
             bad.append((ds, "simulate", s1.status_code, s2.status_code))
-        else:
+        elif lr["period"][0] <= ds <= lr["period"][1]:  # the long run covers the backtest; later days only play
             j1, j2 = s1.json(), s2.json()
             copy_net.append(j1["plans"]["you"]["net_rs"])
             noon_net.append(j2["plans"]["you"]["net_rs"])
@@ -769,7 +771,7 @@ def test_simulate_huge_intent_rejected_fast():
     assert time.perf_counter() - t < 5
 
 
-@pytest.mark.parametrize("date,code", [("2030-01-01", 404), ("2026-12-04", 404), ("2023-06-15", 404), ("2024-03-31", 404)])
+@pytest.mark.parametrize("date,code", [("2030-01-01", 404), ("2029-12-04", 404), ("2023-06-15", 404), ("2024-03-31", 404)])
 def test_simulate_404s(date, code):
     r = cx.post("/api/simulate", json={"date": date, "intent": [0] * N})
     assert r.status_code == code, (date, r.status_code, r.text[:200])

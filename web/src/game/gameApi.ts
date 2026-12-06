@@ -28,6 +28,10 @@ export type LongRun = {
 export type GameDay = {
   date: string
   weekday: string
+  /** False for a day IEX has not cleared yet: it is planned and locked now, raced once its prices arrive. */
+  settled?: boolean
+  /** When IEX publishes an open day's prices (about 1 pm IST the day before), ISO with offset; null once cleared. */
+  clears_at?: string | null
   yesterday_date: string
   time: string[]
   yesterday: number[]
@@ -36,10 +40,28 @@ export type GameDay = {
   battery: GameBattery
   full_power_blocks: { buy: number; sell: number }
   presets: { copy_yesterday: number[]; noon_rule: number[] }
-  range: { start: string; end: string }
+  /** start–end: cleared days; open: days after them that can be planned before IEX clears them. */
+  range: { start: string; end: string; open?: string[] }
   longrun: LongRun | null
   /** Set only by the dev stand-in. */
   mock?: boolean
+}
+
+/** POST /api/lock: both plans sealed for a day nobody knows the prices of yet. Nothing is scored. */
+export type LockResult = {
+  date: string
+  weekday: string
+  settled: false
+  clears_at: string
+  battery: GameBattery
+  time: string[]
+  yesterday: number[]
+  forecast: { p10: number[]; p50: number[]; p90: number[] }
+  plans: {
+    you: { intent: number[]; charge: number[]; discharge: number[]; soc: number[]; clipped: Clip[]; leftover_mwh: number; n_clipped: number; mwh_charged: number; mwh_discharged: number }
+    scenario: { charge: number[]; discharge: number[]; soc: number[]; mwh_charged: number; mwh_discharged: number }
+  }
+  agree_blocks: number
 }
 
 export type PlanOut = {
@@ -127,6 +149,36 @@ export async function fetchGame(date: string, signal?: AbortSignal, b: BatteryPa
   if (res !== MISSING) return res
   if (import.meta.env.DEV && mockWanted()) return (await import('./dev/mock')).mockGame(date, b, signal)
   throw outdated()
+}
+
+export async function postLock(date: string, intent: number[], signal?: AbortSignal, b: BatteryParams = DEFAULT_PARAMS): Promise<LockResult> {
+  const res = await call<LockResult>('/api/lock', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ date, intent, ...b }),
+    signal,
+  })
+  if (res !== MISSING) return res
+  throw outdated()
+}
+
+/** Plans locked for open days, kept in this browser so they can be raced once the prices clear. */
+export type StoredLock = { intent: number[]; at: string }
+const LOCKS_KEY = 'peakshift.locks.v1'
+function readLocks(): Record<string, StoredLock> {
+  try {
+    const v = JSON.parse(localStorage.getItem(LOCKS_KEY) ?? '{}')
+    return v && typeof v === 'object' ? v : {}
+  } catch { return {} }
+}
+export function loadLock(date: string): StoredLock | null {
+  const l = readLocks()[date]
+  return l && Array.isArray(l.intent) && l.intent.length === 96 && l.intent.every((x) => x === -1 || x === 0 || x === 1) ? l : null
+}
+export function saveLock(date: string, intent: number[]): StoredLock {
+  const lock = { intent: intent.slice(), at: new Date().toISOString() }
+  try { localStorage.setItem(LOCKS_KEY, JSON.stringify({ ...readLocks(), [date]: lock })) } catch { /* private mode: the lock lives for this visit only */ }
+  return lock
 }
 
 export async function postSimulate(date: string, intent: number[], signal?: AbortSignal, b: BatteryParams = DEFAULT_PARAMS): Promise<SimResult> {

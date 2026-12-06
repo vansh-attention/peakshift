@@ -27,8 +27,11 @@ FEATURES = [
 ]
 
 
-def make_features(mat: pd.DataFrame, cap: pd.Series) -> pd.DataFrame:
-    """Long table: one row per (delivery date, block) with features known by D-1."""
+def make_features(mat: pd.DataFrame, cap: pd.Series, keep_unknown: bool = False) -> pd.DataFrame:
+    """Long table: one row per (delivery date, block) with features known by D-1.
+
+    keep_unknown keeps rows whose target price is not known yet (a day IEX has not cleared), so
+    they can be forecast; by default those rows are dropped like any other gap."""
     full = mat.reindex(pd.date_range(mat.index.min(), mat.index.max(), freq="D"))  # calendar days, gaps = NaN
     lag = {k: full.shift(k) for k in (1, 2, 7)}
     roll = full.shift(1).rolling(7, min_periods=5)
@@ -53,7 +56,8 @@ def make_features(mat: pd.DataFrame, cap: pd.Series) -> pd.DataFrame:
     long["weekend"] = (long["dow"] >= 5).astype(int)
     doy = d.dt.dayofyear / 365.25 * 2 * np.pi
     long["doy_sin"], long["doy_cos"] = np.sin(doy), np.cos(doy)
-    long = long.dropna(subset=["y", "lag1", "lag2", "lag7", "blk_mean7", "cap"])
+    need = ["lag1", "lag2", "lag7", "blk_mean7", "cap"] + ([] if keep_unknown else ["y"])
+    long = long.dropna(subset=need)
     return long.sort_values(["date", "block"]).reset_index(drop=True)
 
 
@@ -134,6 +138,68 @@ def metrics(fc: pd.DataFrame) -> pd.DataFrame:
         },
     }
     return pd.DataFrame(rows).T
+
+
+LIVE_PATH = PROCESSED / "forecast_live.parquet"
+LIVE_COLS = ["date", "block", "y", "naive1", "naive7", "cap", "p10", "p50", "p90", "lo80", "hi80", "trained_to"]
+
+
+def _band_correction(scored: pd.DataFrame, before: pd.Timestamp, calib_days: int, target: float) -> float:
+    """The conformal widening for a new day: the same CQR quantile as conformalise(), taken over the
+    last calib_days out-of-sample days before `before` that have a known price."""
+    s = scored[(scored["date"] < before) & scored["y"].notna()]
+    days = sorted(s["date"].unique())[-calib_days:]
+    s = s[s["date"].isin(days)]
+    if len(days) < 20:
+        return 0.0
+    score = np.maximum(s["p10"] - s["y"], s["y"] - s["p90"]).to_numpy()
+    n = len(score)
+    return float(np.quantile(score, min(1.0, np.ceil((n + 1) * target) / n)))
+
+
+def live_forecasts(calib_days: int = 60, target: float = 0.8) -> pd.DataFrame:
+    """Forecasts for the days after the backtest file (forecast_dam.parquet): every day whose
+    day-before prices are known, up to and including the first day IEX has not cleared yet.
+
+    No look-ahead: one model set is trained on all prices before the first new day, and each day's
+    features use prices up to its day before only. Rows already in forecast_live.parquet are kept
+    as they are, so a plan made for a day never changes once that day's prices arrive."""
+    df = load_prices("dam")
+    mat = day_matrix(df)
+    cap = df.groupby("date")["cap"].max()
+    back = pd.read_parquet(PROCESSED / "forecast_dam.parquet")
+    back["date"] = pd.to_datetime(back["date"])
+    old = pd.read_parquet(LIVE_PATH) if LIVE_PATH.exists() else pd.DataFrame(columns=LIVE_COLS)
+    if len(old):
+        old["date"] = pd.to_datetime(old["date"])
+    have = set(back["date"]) | set(old["date"])
+    one = pd.Timedelta(days=1)
+    open_day = mat.index.max() + one  # the first day IEX has not cleared
+    targets = [d for d in pd.date_range(back["date"].max() + one, open_day, freq="D") if d not in have]
+    if not targets:
+        return old
+    ext = mat.reindex(mat.index.union(pd.DatetimeIndex([open_day])))  # an empty row for the open day
+    feats = make_features(ext, cap, keep_unknown=True)
+    first = min(targets)
+    train = feats[(feats["date"] < first) & feats["y"].notna()]
+    test = feats[feats["date"].isin(targets)]
+    test = test[test.groupby("date")["block"].transform("size") == 96]  # whole days only
+    if test.empty:
+        return old
+    p = _fit_predict(train, test)
+    new = pd.concat([test[["date", "block", "y", "lag1", "lag7", "cap"]], p], axis=1)
+    new = new.rename(columns={"lag1": "naive1", "lag7": "naive7"})
+    q = np.sort(new[["p10", "p50", "p90"]].to_numpy(), axis=1)
+    new[["p10", "p50", "p90"]] = np.clip(q, 0, new["cap"].to_numpy()[:, None])
+    corr = _band_correction(pd.concat([back, old], ignore_index=True), first, calib_days, target)
+    new["lo80"] = np.clip(new["p10"] - corr, 0, new["cap"])
+    new["hi80"] = np.clip(new["p90"] + corr, 0, new["cap"])
+    new["trained_to"] = (first - one).date().isoformat()
+    out = pd.concat([old, new[LIVE_COLS]], ignore_index=True) if len(old) else new[LIVE_COLS]
+    out = out.sort_values(["date", "block"]).reset_index(drop=True)
+    PROCESSED.mkdir(parents=True, exist_ok=True)
+    out.to_parquet(LIVE_PATH, index=False)
+    return out
 
 
 def build(start="2024-04-01") -> pd.DataFrame:

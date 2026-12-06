@@ -1,17 +1,19 @@
 /* Console + shared exhibit styles. Tokens, reset and primitives live in styles/ (imported first by main.tsx).
    Light large, regular small: titles in Geist 300, anything that names, measures or operates in Geist Mono capitals. */
 
-/* ---------- wordmark (console and landing top bars): a two-cell mark, buy then sell, beside the name ---------- */
+/* ---------- wordmark (console and landing top bars): the step mark (buy low, sell high) beside the name ---------- */
 .wordmark {
-  display: inline-flex; align-items: center; gap: 10px; flex: none; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 0.45em; flex: none; white-space: nowrap;
   font: 500 20px/1 var(--font-sans); letter-spacing: var(--track-tight); color: var(--ink);
   transition: color var(--t-state) var(--ease);
 }
 .wordmark:hover { color: var(--deep-teal); }
-.wm-mark { display: inline-flex; gap: 2px; }
-.wm-mark i { display: block; width: 10px; height: 10px; }
-.wm-mark .wm-buy { background: var(--buy-hatch); }
-.wm-mark .wm-sell { background: var(--sell); }
+.wm-mark { display: block; flex: none; width: 0.9em; height: 0.9em; overflow: visible; }
+.wm-mark rect.wm-buy, .wm-mark rect.wm-sell { transition: transform var(--t-state) var(--ease); }
+.wordmark:hover .wm-buy { transform: translate(-1px, 1px); }
+.wordmark:hover .wm-sell { transform: translate(1px, -1px); }
+.wm-light { font-weight: 300; }
+@media (prefers-reduced-motion: reduce) { .wordmark:hover .wm-buy, .wordmark:hover .wm-sell { transform: none; } }
 
 /* read aloud, not drawn */
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
